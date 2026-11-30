@@ -434,14 +434,27 @@ let dT,lastQ="";
 $("loc").addEventListener("input",()=>{clearTimeout(dT);const q=$("loc").value.trim();if(q.length<2){$("sl").hidden=true;return}dT=setTimeout(()=>search(q),400)});
 document.addEventListener("click",e=>{if(!$("sugg").contains(e.target))$("sl").hidden=true});
 let nomLast=0,geoCache={};
-async function geocode(q){const ck=q.toLowerCase();if(geoCache[ck])return geoCache[ck];let list=[];
+// v1.14.22: one shared Photon lookup per typed place (suggestions and the Find tap reuse it). When you tap Find activities or press Enter
+// and Photon hasn't answered within 2.5 s (it has been taking 5-7 s), one Nominatim search runs alongside it and the first real answer wins.
+// Suggestions while typing still use Photon only (Nominatim doesn't allow autocomplete), with the same Nominatim fallback as before if Photon fails.
+async function geoPhoton(q){let list=[];
  try{const j=await fetchJ0("https://photon.komoot.io/api/?limit=8&q="+encodeURIComponent(q),{},8000);const seen={};
   list=(j.features||[]).map(f=>{const r=f.properties||{},c=f.geometry&&f.geometry.coordinates;if(!c)return null;const nm=r.name||r.street||r.city||"";
    return {name:[nm,r.city&&r.city!==nm?r.city:"",r.state&&(r.state!==nm||r.type!=="state")?r.state:"",(r.countrycode||"").toUpperCase()].filter(Boolean).join(", "),lat:+c[1],lon:+c[0],cc:(r.countrycode||"").toUpperCase(),pk:/^(state|county|region|province|country|district)$/.test(r.type||"")||/^(state|county|region|province|country)$/.test(r.osm_value||"")?-1:0}}).filter(x=>x&&x.name);
   const extra=q.split(",").slice(1).join(" ").trim().toLowerCase();list=list.map((x,i)=>[x,i]).sort((a,b)=>(extra?(b[0].name.toLowerCase().indexOf(extra)>=0)-(a[0].name.toLowerCase().indexOf(extra)>=0):0)||b[0].pk-a[0].pk||a[1]-b[1]).map(x=>x[0]);list=list.filter(x=>!seen[x.name]&&(seen[x.name]=1));}catch(e){}
- if(!list.length){const wait=nomLast+1100-Date.now();if(wait>0)await sleep(wait);nomLast=Date.now();
+ return list}
+async function geoNom(q){let list=[];const wait=nomLast+1100-Date.now();if(wait>0)await sleep(wait);nomLast=Date.now();
   try{const j=await fetchJ("https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&q="+encodeURIComponent(q),{},10000);
-   list=j.map(r=>({name:r.display_name.split(",").slice(0,4).join(","),lat:+r.lat,lon:+r.lon,cc:((r.address||{}).country_code||"").toUpperCase()}))}catch(e){}}
+   list=j.map(r=>({name:r.display_name.split(",").filter(x=>!/^\s*\d[\d\s-]*$/.test(x)).slice(0,4).join(","),lat:+r.lat,lon:+r.lon,cc:((r.address||{}).country_code||"").toUpperCase()}))}catch(e){}
+ return list}
+const geoInfl={};
+async function geocode(q,sure){const ck=q.toLowerCase();if(geoCache[ck])return geoCache[ck];
+ let g=geoInfl[ck];if(!g){g=geoInfl[ck]={t0:Date.now(),ph:geoPhoton(q),nom:null};g.ph.then(()=>{if(geoInfl[ck]===g)delete geoInfl[ck]})}
+ const nom=()=>g.nom||(g.nom=geoNom(q));let list=null;
+ if(sure){list=await Promise.race([g.ph,sleep(Math.max(0,g.t0+2500-Date.now())).then(()=>null)]);
+  if(list===null)list=await new Promise(res=>{let n=2;const f=l=>{if(l.length)res(l);else if(!--n)res([])};g.ph.then(f);nom().then(f)})}
+ else list=await g.ph;
+ if(!list.length)list=await nom();
  if(list.length)geoCache[ck]=list;return list}
 let shown={q:"",list:[]};
 async function search(q){lastQ=q;const list=await geocode(q);
@@ -450,7 +463,7 @@ async function search(q){lastQ=q;const list=await geocode(q);
  list.forEach(p=>{const li=document.createElement("li");li.textContent=p.name;li.onclick=()=>{ul.hidden=true;ddPick(p)};ul.append(li)});ul.hidden=false}
 async function resolveTyped(){const q=$("loc").value.trim();clearTimeout(dT);$("sl").hidden=true;
  if(!q||(state.loc&&q===state.loc.name)){if(state.loc)setLoc(state.loc);else $("locStatus").textContent="👋 Where are we headed? Type a place or tap “Use my location”.";return}
- let list=shown.q===q?shown.list:null;if(!list||!list.length){$("locStatus").textContent="Looking up “"+q+"”…";lastQ=q;list=await geocode(q)}
+ let list=shown.q===q?shown.list:null;if(!list||!list.length){$("locStatus").textContent="Looking up “"+q+"”…";lastQ=q;list=await geocode(q,1)}
  if($("loc").value.trim()!==q)return;
  if(!list.length){$("locStatus").innerHTML=`<span class="err">Couldn't find “${esc(q)}”. Try adding a state or country, e.g. “Madison, WI”.</span>`;return}
  setLoc(list[0])}
@@ -1129,7 +1142,7 @@ async function ddFind(auto){if(ddFind.busy)return;var S=ddForm(),same=!!state.lo
  try{var q=S.loc,p=null;clearTimeout(dT);$("sl").hidden=true;
   if(!q){ddBusy(false);ddMsg('<span class="err">Add a place in “Where” first (or tap 📡 Use my location), then tap Find activities.</span>');$("locStatus").textContent="👋 Where are we headed? Type a place or tap “Use my location”.";if(!auto)$("loc").focus();return}
   if(PEND.loc&&q===PEND.loc.name)p=PEND.loc;else if(state.loc&&q===state.loc.name)p=state.loc;
-  else{var list=shown.q===q?shown.list:null;if(!list||!list.length){$("locStatus").textContent="Looking up “"+q+"”…";lastQ=q;list=await geocode(q)}
+  else{var list=shown.q===q?shown.list:null;if(!list||!list.length){$("locStatus").textContent="Looking up “"+q+"”…";lastQ=q;list=await geocode(q,1)}
    if($("loc").value.trim()!==q){ddBusy(false);ddDirty();return}
    if(!list.length){ddBusy(false);var m='<span class="err">Couldn’t find “'+esc(q)+'”. Try adding a state or country, e.g. “Madison, WI”.</span>';$("locStatus").innerHTML=m;ddMsg(m);return}p=list[0]}
   AP={people:S.people,budget:S.budget,setting:S.setting,radius:S.radius};state.moods.clear();S.moodList.forEach(function(x){state.moods.add(x)});
