@@ -41,6 +41,9 @@ button.pri{background:var(--acc);color:#fff;font-weight:600}#go.upd{box-shadow:0
 @media(min-width:900px){body::before{content:"";position:fixed;top:0;right:0;bottom:0;left:0;z-index:-1;pointer-events:none;background:url(bg-landscape.jpg) center bottom/cover no-repeat;background-image:-webkit-image-set(url(bg-landscape.webp) type("image/webp"),url(bg-landscape.jpg) type("image/jpeg"));background-image:image-set(url(bg-landscape.webp) type("image/webp"),url(bg-landscape.jpg) type("image/jpeg"));opacity:.4}}
 @media(min-width:900px) and (prefers-color-scheme:dark){body::before{opacity:.12;filter:brightness(.6)}}
 /* v1.15.0-proto: scavenger hunt page */
+/* v1.15.1: shorter "Weather decides" Setting option + a slightly smaller font/padding so it fits at 375px (it clipped to "Let the weathe…") */
+#setting{font-size:.9rem;padding-left:8px;padding-right:4px}
+/* v1.15.1: starting point */
 .beta{display:inline-block;font-size:.66rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:1px 7px;border-radius:999px;background:var(--acc2);color:#fff;vertical-align:middle;margin-left:4px}
 #hunt{margin-top:8px;padding:10px;border:1px solid var(--bd);border-radius:12px;background:var(--bg);overflow-wrap:anywhere;min-width:0}#hunt h3,#hunt h4{overflow-wrap:anywhere}#hunt .hhd{font-size:1rem;margin:0 0 4px}#hunt .hint{font-size:.82rem;color:var(--mut);margin:2px 0 6px}
 #hunt .hrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}#hunt .hrow>span{font-size:.82rem;color:var(--mut)}#hunt .chip[aria-pressed=true]{background:var(--acc);color:#fff}
@@ -53,6 +56,7 @@ button.pri{background:var(--acc);color:#fff;font-weight:600}#go.upd{box-shadow:0
 
 .hback{margin:0 0 6px;text-align:left;font-size:.9rem}.hback a{color:var(--acc2);font-weight:600;text-decoration:none}.hback a:hover{text-decoration:underline}header .beta{font-size:.7rem}
 #huntCard{border:2px solid var(--acc)}#huntCard h2{color:var(--acc)}#huntCard #hunt{border:0;padding:0;margin:0;background:transparent}#huntMake[disabled]{opacity:.75;cursor:progress}
+.hstartbox{margin:0 0 10px;padding:10px;border:1px dashed var(--acc);border-radius:12px;background:var(--bg)}.hstartbox label{margin:0 0 6px;color:var(--fg);font-weight:600;font-size:.95rem}.hstartbox label .dmut{font-weight:400;font-size:.8rem}.hsrow{display:flex;gap:6px;align-items:stretch}.hsrow input{flex:1 1 auto;min-width:0}.hsrow .hbtn{flex:0 0 auto}.linkbtn{background:none;border:0;padding:2px 0;color:var(--acc2);text-decoration:underline;font:inherit;font-size:.86rem;cursor:pointer;text-align:left}#huntStartStat{margin-top:4px}#huntStartList{margin-top:2px}#huntStartList .chip{font-size:.78rem;text-align:left}.hstartc{border-color:var(--acc);background:var(--chip)}
 </style></head><body>
 <header><p class="hback"><a id="huntBack" href="./">← Back to Dilly-Dally</a></p><h1>🗝️ Scavenger Hunt <span>for Two</span></h1><p>Follow clues to nearby spots together, ending at dinner or a surprise. <span class="beta">Preview</span></p></header>
 <main>
@@ -63,14 +67,14 @@ button.pri{background:var(--acc);color:#fff;font-weight:600}#go.upd{box-shadow:0
 
 <section class="card"><h2 id="planTitle" style="font-size:1.25rem;color:var(--acc)">Plans for today</h2><div class="row" style="margin-bottom:8px"><div><label for="dateIn">📅 Pick any date</label><input id="dateIn" type="date" style="width:100%;padding:9px;border-radius:10px;border:1px solid var(--bd);background:var(--bg)"></div></div><div class="days" id="days"></div><div class="status" id="wxStatus"></div></section>
 
-<section class="card" id="huntCard"><h2>🗝️ Plan your hunt</h2><div id="hunt" role="region" aria-label="Scavenger hunt"></div></section>
+<section class="card" id="huntCard"><h2>🗝️ Plan your hunt</h2><div id="huntStartBox" class="hstartbox"><label for="huntStartIn">📍 Starting point <span class="dmut">· the hunt begins here</span></label><div class="hsrow"><input id="huntStartIn" type="text" placeholder="Address or place, e.g. Campus Martius Park" autocomplete="off" enterkeyhint="search"><button type="button" id="huntStartGo" class="hbtn">Set</button></div><div class="hrow"><button type="button" id="huntStartGeo" class="hbtn">📡 Use my current location</button></div><div id="huntStartStat" role="status" aria-live="polite"></div><div id="huntStartList" class="hrow" hidden></div></div><div id="hunt" role="region" aria-label="Scavenger hunt"></div></section>
 <div id="engine" hidden>
 <section class="card"><h2>🎛 Vibe</h2>
 <label>Mood (pick any)</label><div class="chips" id="moods"></div>
 <div class="row"><div><label>People</label><select id="people"></select></div>
 <div><label>Budget</label><select id="budget"><option value="0">Free only</option><option value="1">$ cheap</option><option value="2" selected>$$ moderate</option><option value="3">$$$ splurge</option></select></div></div>
 <div class="row"><div><label>Radius: <b id="rv"></b> mi</label><input id="radius" type="range" min="1" max="25" value="8" style="width:100%"></div>
-<div class="setfld"><label>Setting</label><select id="setting"><option value="auto">Let the weather decide</option><option value="indoor">Indoor</option><option value="outdoor">Outdoor</option><option value="any">Either</option></select></div></div>
+<div class="setfld"><label>Setting</label><select id="setting"><option value="auto">Weather decides</option><option value="indoor">Indoor</option><option value="outdoor">Outdoor</option><option value="any">Either</option></select></div></div>
 <div class="row" style="margin-top:12px"><button class="pri" id="go">🔎 Find activities</button><button class="sec" id="surprise">🎲 Surprise me</button></div><div class="status" id="goHint" role="status" aria-live="polite"></div>
 </section>
 <section class="card" id="pickCard" hidden></section>
@@ -1267,6 +1271,7 @@ async function ddFind(auto){if(ddFind.busy)return;var S=ddForm(),same=!!state.lo
   ddBusy(false);ddDirty();
   if(!auto){var r=rc.getBoundingClientRect();if(r.top>window.innerHeight*0.6||r.bottom<0){rc.scrollIntoView({behavior:"smooth",block:"start"});try{$("tab-"+curTab).focus({preventScroll:true})}catch(e){}}}
  }catch(e){ddBusy(false);ddMsg('<span class="err">Something went wrong: '+esc(e&&e.message||String(e))+'. Please try again.</span>')}}
+// v1.15.1: exact starting point (typed address/place, current location, or city center); stop 1 is picked near it.
 // ===== v1.15.0-proto: 🗝️ Scavenger Hunt for Two page (hunt.html; PREVIEW / beta, local prototype). Shares the main page engine (places, weather, details). =====
 // Chains places already loaded for this search into a short walkable route (greedy nearest-neighbor from the best-scoring first stop),
 // writes one clue per stop from facts on hand only (category, OSM tags, the Wikipedia/Wikidata summary fetched lazily for the chosen
@@ -1310,18 +1315,24 @@ function huntRoutes(cands,n,start){const mids=cands.filter(i=>HUNT_DINNER.indexO
   const pickF=(list,maxD,surp)=>{let b=null,bc=1e9;for(const i of list){if(clash(r,i))continue;const d=near(last,i);if(maxD&&d>maxD)continue;const c=d-0.1*i.v-(surp?(6-HUNT_SURP.indexOf(i.c))*0.08:0);if(c<bc){bc=c;b=i}}return b};
   let kind="dinner",fin=pickF(din,1.5);if(!fin){fin=pickF(sur,1.5,1);kind="surprise"}if(!fin){fin=pickF(din,0);kind="dinner"}if(!fin){fin=pickF(sur,0,1);kind="surprise"}
   if(fin){r.push(fin);if(near(last,fin)>LEG)long++}else kind="";let tot=0;for(let k=1;k<r.length;k++)tot+=near(r[k-1],r[k]);
-  const sc=r.reduce((s,i)=>s+i.v,0)-2*tot-(n-r.length)*12-0.3*hav(start.lat,start.lon,a.lat,a.lon)-long*3;return {r,kind,tot,sc,long}}
- const opts=mids.slice().sort((a,b)=>b.v-a.v).slice(0,60).map(build).sort((x,y)=>y.sc-x.sc),seen={},out=[];
- for(const o of opts){const k=o.r.map(huntKey).sort().join("~");if(!seen[k]){seen[k]=1;out.push(o)}}return out}
+  const first=hav(start.lat,start.lon,a.lat,a.lon),sc=r.reduce((s,i)=>s+i.v,0)-2*tot-(n-r.length)*12-2.5*first-long*3;return {r,kind,tot,sc,long,first}}
+ // v1.15.1: stop 1 comes from the best spots within ~0.5 mi of the start, widening to 0.75, 1, 1.5, 2 mi until there are a few to choose from;
+ // if nothing is within 2 mi, the nearest good spots are used and the hunt says how far stop 1 is
+ const ds=i=>hav(start.lat,start.lon,i.lat,i.lon);let anc=[],reach=0;for(const R of [0.5,0.75,1,1.5,2]){anc=mids.filter(i=>ds(i)<=R);reach=R;if(anc.length>=3)break}
+ let far=0;if(!anc.length){anc=mids.slice().sort((a,b)=>ds(a)-ds(b)).slice(0,8);far=anc.length?ds(anc[0]):0;reach=0}
+ const opts=anc.sort((a,b)=>b.v-a.v).slice(0,40).map(build).sort((x,y)=>y.sc-x.sc),seen={},out=[];
+ for(const o of opts){const k=o.r.map(huntKey).sort().join("~");if(!seen[k]){seen[k]=1;o.far=far;o.reach=reach;out.push(o)}}return out}
 function huntStop(p){const t={};HUNT_TAGS.forEach(k=>{if(p.tags&&typeof p.tags[k]==="string"&&p.tags[k])t[k]=p.tags[k].slice(0,k==="description"?200:300)});
  return {name:String(p.name).slice(0,120),c:p.c,lat:+p.lat,lon:+p.lon,id:String(p.id||""),wiki:!!p.wiki,tags:t}}
 function huntMake(){if(!state.loc||!state.places.length){HUNT=null;huntPaint(huntNoLoc());return}
  const vibe=HUNT_UI.vibe||"romantic",n=HUNT_UI.n,wx=huntWx();let all=huntCands(vibe),pool=all,few=false;
  if(wx.in){const ind=all.filter(i=>i.io!=="out"&&!HUNT_OUTNAME.test(i.name));const mids=ind.filter(i=>HUNT_DINNER.indexOf(i.c)<0).length;if(mids>=n-1)pool=ind;else{pool=all.filter(i=>i.io!=="out"||HUNT_DINNER.indexOf(i.c)<0);few=true}}
- const routes=huntRoutes(pool,n,state.loc);if(!routes.length||routes[0].r.length<2){HUNT=null;huntPaint('<p class="hint">Not enough named spots nearby for a hunt yet. Try a bigger “How far” radius or another place.</p>');return}
+ const sp=HUNT_UI.startPt,start=sp?{lat:sp.lat,lon:sp.lon,label:sp.label,exact:true,mine:!!sp.mine}:{lat:+state.loc.lat,lon:+state.loc.lon,label:"",exact:false};
+ const routes=huntRoutes(pool,n,start);if(!routes.length||routes[0].r.length<2){HUNT=null;huntPaint('<p class="hint">Not enough named spots nearby for a hunt yet. Try a bigger “How far” radius or another place.</p>');return}
  const o=routes[HUNT_UI.seed%routes.length];
- HUNT={city:detCity()||"",start:{lat:+state.loc.lat,lon:+state.loc.lon},date:state.date,vibe,n,kind:o.kind,tot:o.tot,long:o.long,indoor:wx.in,wxWhy:wx.why,few,
-  stops:o.r.map(huntStop),found:[],rev:[],shared:false,loading:/…/.test($("plStatus").textContent||"")};huntFetch();huntPaint()}
+ const off=sp?hav(sp.lat,sp.lon,+state.loc.lat,+state.loc.lon):0;
+ HUNT={city:detCity()||"",start,first:o.first,far:o.far,outside:off>+fv("radius")+1?off:0,startKey:huntStartKey(),date:state.date,vibe,n,kind:o.kind,tot:o.tot,long:o.long,indoor:wx.in,wxWhy:wx.why,few,
+  stops:o.r.map(huntStop),found:[],rev:[],shared:false,loading:/…/.test($("plStatus").textContent||"")};huntFetch();huntPaint();if(typeof huntStartPaint==="function")huntStartPaint()}
 // facts from Wikipedia must not give the name away: the full name and its distinctive words are blanked out
 function huntMask(txt,name){let t=String(txt||"");const R=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),full=String(name||"").trim();if(full.length>=2)t=t.replace(new RegExp(R(full),"gi"),"▢▢▢");
  const stop=/^(the|and|for|of|des|del|der|die|das|les|los|las|von|van|del|park|parks|cafe|café|restaurant|museum|bar|grill|house|center|centre|city|street|lake|north|south|east|west|new|old|art|arts|garden|gardens|gallery|theatre|theater|church|hall|market|shop|store|bakery|club|inn|pub|tea|room|building|tower|hotel|plaza|square|bridge|station|palace|temple|cathedral|stadium|arena|cinema|cinemas|library|public|national|state|grand|music|company|collective|opera|hall|halls|theatres|theaters|gallery|museum|centre|ice|rink)$/i;
@@ -1331,7 +1342,7 @@ function huntSnip(txt,name){let s=String(txt||"").replace(/\s+/g," ").trim();s=s
 function huntNameHint(nm){nm=String(nm).trim();const ch=Array.from(nm),first=(ch[0]||"").toUpperCase(),w=nm.split(/\s+/).filter(Boolean).length;
  const n=ch.filter(c=>/[0-9A-Za-z\u00C0-\u024F\u1E00-\u1EFF\u0400-\u04FF\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]/.test(c)).length,latin=/[A-Za-z\u00C0-\u024F\u1E00-\u1EFF]/.test(nm);
  return `Its name starts with “${first}”${w>1?" and has "+w+" words":latin?" and is one word":""} (${n} ${latin?"letters":"characters"}).`}
-function huntDirLine(k){const H=HUNT,s=H.stops[k],pv=k?H.stops[k-1]:H.start,d=hav(pv.lat,pv.lon,s.lat,s.lon),dir=huntDir(pv.lat,pv.lon,s.lat,s.lon),from=k?"stop "+k:"the center of "+(H.city||"town");
+function huntDirLine(k){const H=HUNT,s=H.stops[k],pv=k?H.stops[k-1]:H.start,d=hav(pv.lat,pv.lon,s.lat,s.lon),dir=huntDir(pv.lat,pv.lon,s.lat,s.lon),from=k?"stop "+k:H.start.exact?"your starting point ("+huntShort(H.start.label)+")":"the center of "+(H.city||"town");
  if(d<0.06)return `It’s right by ${from}, within a block.`;const ds=d<1?d.toFixed(2):d.toFixed(1),mins=Math.max(1,Math.round(d*20));
  return d<=1.5?`From ${from}, walk about ${ds} mi ${dir} (~${mins} min on foot).`:`From ${from}, it’s about ${ds} mi ${dir}, so drive or ride${k?"":" to the start"}.`}
 function huntFacts(s){const t=s.tags||{},f=[],H=HUNT_W[huntKey(s)]||{},x=H.x||{};
@@ -1387,7 +1398,11 @@ function huntPaint(msg){const el=$("hunt");if(!el)return;const ae=document.activ
  if(msg)h+=msg;const H=HUNT;
 
  if(H){const cur=huntCur(),done=cur>=H.stops.length,nf=H.found.filter(Boolean).length;
-  h+=`<div class="hsum" id="huntSum">${H.shared?"🔗 Shared hunt"+(H.city?" in "+esc(H.city):"")+(H.date?" for "+esc(niceDate(H.date)):"")+". ":""}🗺 ${H.stops.length} stops, about ${H.tot.toFixed(1)} mi on foot between them (~${Math.max(5,Math.round(H.tot*20/5)*5)} min walking), ending with ${H.kind==="dinner"?"dinner":H.kind==="surprise"?"a surprise":"a final stop"}.</div>`;
+  const fst=H.first!=null?H.first:0,walk1=fst<=1.5;
+  h+=`<div class="hsum" id="huntSum">${H.shared?"🔗 Shared hunt"+(H.city?" in "+esc(H.city):"")+(H.date?" for "+esc(niceDate(H.date)):"")+". ":""}🗺 ${H.stops.length} stops, ${walk1?"about "+(fst+H.tot).toFixed(1)+" mi on foot from the start (~"+Math.max(5,Math.round((fst+H.tot)*20/5)*5)+" min walking)":"about "+H.tot.toFixed(1)+" mi on foot between stops after a "+fst.toFixed(1)+" mi drive or ride to stop 1"}, ending with ${H.kind==="dinner"?"dinner":H.kind==="surprise"?"a surprise":"a final stop"}.</div>`;
+  h+=`<div class="hstop hstartc" id="hsStart"><h3>🚩 Start</h3><div>${H.start.exact?esc(H.start.label):"The center of "+esc(H.city||"town")+' <span class="dmut">(set an exact spot above)</span>'}</div><div class="hrev" style="background:transparent;padding:0;margin-top:4px"><div class="dl"><a href="https://www.google.com/maps/search/?api=1&query=${(+H.start.lat).toFixed(5)},${(+H.start.lon).toFixed(5)}" target="_blank" rel="noopener">🗺 Open in maps</a></div></div></div>`;
+  if(H.far)h+=`<div class="hwarn">📍 No good spots within 2 mi of your start, so stop 1 is the nearest one we found (${H.far.toFixed(1)} mi away).</div>`;
+  if(H.outside)h+=`<div class="hwarn">📍 Your starting point is ${H.outside.toFixed(1)} mi from ${esc(H.city||"the searched place")}, outside the area we searched; stops come from around ${esc(H.city||"there")}. Change “Where” above to search near your start.</div>`;
   if(H.indoor)h+=`<div class="hwarn">☔ ${esc(H.wxWhy?H.wxWhy.replace(/^./,c=>c.toUpperCase()):"Weather")} on ${esc(niceDate(H.date))}, so we picked indoor stops${H.few?" where we could (not enough indoor spots nearby)":""}.</div>`;
   if(H.long||H.tot>(H.stops.length>3?3.5:2))h+=`<div class="hwarn">🚗 These stops are spread out (about ${H.tot.toFixed(1)} mi total); plan to drive or ride between some of them.</div>`;
   if(H.loading)h+=`<p class="hint">Places were still loading when this hunt was made; “Make a new hunt” may find more spots.</p>`;
@@ -1397,7 +1412,7 @@ function huntPaint(msg){const el=$("hunt");if(!el)return;const ae=document.activ
   h+=`<div class="hbtns"><button type="button" class="hbtn" data-ha="share" id="huntShare">🔗 Share this hunt</button><button type="button" class="hbtn" data-ha="top">↑ Change place or date</button></div><input id="huntShareUrl" type="text" readonly aria-label="Hunt link" hidden><div class="hint" id="huntShareMsg" role="status"></div>`;
   h+=`<p class="hint">Preview: stops come from map and Wikipedia data and may be closed or out of date, so check hours before you go.</p>`}
  el.innerHTML=h;if(fa){const sel=fa[2]?"#"+fa[2]:'[data-ha="'+fa[0]+'"]'+(fa[1]!=null?'[data-hk="'+fa[1]+'"]':"");const t=el.querySelector(sel);if(t)try{t.focus({preventScroll:true})}catch(e){}}}
-function huntEnc(){const H=HUNT,o={v:1,c:H.city,a:[+H.start.lat.toFixed(3),+H.start.lon.toFixed(3)],d:H.date,b:H.vibe,k:H.kind,s:H.stops.map(s=>[s.name,s.c,+s.lat.toFixed(5),+s.lon.toFixed(5),s.id,s.tags])};
+function huntEnc(){const H=HUNT,dp=H.start.exact&&!H.start.mine?4:3,o={v:1,c:H.city,a:[+(+H.start.lat).toFixed(dp),+(+H.start.lon).toFixed(dp)],d:H.date,b:H.vibe,k:H.kind,sl:H.start.exact?(H.start.mine?"Shared start (approximate)":String(H.start.label).slice(0,120)):undefined,sx:H.start.exact?1:undefined,sm:H.start.mine?1:undefined,s:H.stops.map(s=>[s.name,s.c,+s.lat.toFixed(5),+s.lon.toFixed(5),s.id,s.tags])};
  return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")}
 function huntLink(){return location.origin+location.pathname+"#hunt="+huntEnc()}
 function huntDec(b){try{b=b.replace(/-/g,"+").replace(/_/g,"/");while(b.length%4)b+="=";const o=JSON.parse(decodeURIComponent(escape(atob(b))));
@@ -1406,7 +1421,8 @@ function huntDec(b){try{b=b.replace(/-/g,"+").replace(/_/g,"/");while(b.length%4
    const t=s[5]&&typeof s[5]==="object"?s[5]:{},tg={};HUNT_TAGS.forEach(k=>{if(typeof t[k]==="string"&&t[k])tg[k]=t[k].slice(0,300)});const id=typeof s[4]==="string"&&/^(node|way|relation)\/\d{1,15}$|^wiki\/[a-z-]{2,12}\d{1,12}$/.test(s[4])?s[4]:"";
    stops.push({name:s[0].slice(0,120),c:s[1],lat:s[2],lon:s[3],id,wiki:/^wiki\//.test(id),tags:tg})}
   const a=Array.isArray(o.a)?o.a:[],la=+a[0],lo=+a[1],ok=isFinite(la)&&isFinite(lo)&&a.length===2&&Math.abs(la)<=90&&Math.abs(lo)<=180;let tot=0;for(let k=1;k<stops.length;k++)tot+=hav(stops[k-1].lat,stops[k-1].lon,stops[k].lat,stops[k].lon);
-  return {city:typeof o.c==="string"?o.c.slice(0,80):"",start:ok?{lat:la,lon:lo}:{lat:stops[0].lat,lon:stops[0].lon},date:typeof o.d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(o.d)?o.d:"",vibe:HUNT_VIBES.some(v=>v[0]===o.b)?o.b:"romantic",
+  const ex=ok&&o.sx===1&&typeof o.sl==="string"&&o.sl.trim().length>0,st=ok?{lat:la,lon:lo,label:ex?o.sl.trim().slice(0,120):"",exact:ex,mine:ex&&o.sm===1}:{lat:stops[0].lat,lon:stops[0].lon,label:"",exact:false};
+  return {city:typeof o.c==="string"?o.c.slice(0,80):"",start:st,first:hav(st.lat,st.lon,stops[0].lat,stops[0].lon),far:0,outside:0,date:typeof o.d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(o.d)?o.d:"",vibe:HUNT_VIBES.some(v=>v[0]===o.b)?o.b:"romantic",
    n:stops.length,kind:o.k==="dinner"||o.k==="surprise"?o.k:"",tot,long:0,indoor:false,wxWhy:"",few:false,stops,found:[],rev:[],shared:true,loading:false}}catch(e){return null}}
 // the hunt vibe follows the mood chips (from the main page's mood= link param / saved prefs): Romantic first if picked, else the first
 // hunt-able mood, else Romantic, until a vibe is tapped here
@@ -1421,7 +1437,8 @@ async function huntStart(){if(HUNT_UI.busy)return;const q=$("loc").value.trim();
   try{await ddFind(true)}catch(e){}
   if(!state.loc||(state.loc===prev&&$("loc").value.trim()!==state.loc.name)){HUNT_UI.busy=false;huntPaint(`<div class="hwarn" role="status">Couldn’t find “${esc(q)}”. Check the spelling or add a state or country (e.g. “Madison, WI”), then tap Make a hunt.</div>`);return}
   await huntWaitPlaces(detCity()||q);HUNT_UI.busy=false}
- else if(HUNT&&!HUNT.shared&&HUNT.vibe===(HUNT_UI.vibe||"romantic")&&HUNT.n===HUNT_UI.n)HUNT_UI.seed++;else HUNT_UI.seed=0;
+ else if(HUNT&&!HUNT.shared&&HUNT.vibe===(HUNT_UI.vibe||"romantic")&&HUNT.n===HUNT_UI.n&&HUNT.startKey===huntStartKey())HUNT_UI.seed++;else HUNT_UI.seed=0;
+ const sp=HUNT_UI.startPt;if(sp&&state.loc&&hav(sp.lat,sp.lon,+state.loc.lat,+state.loc.lon)>30){HUNT_UI.startPt=null;huntStartPaint("📍 Your starting point was far from "+(detCity()||"this place")+", so this hunt starts at the city center. Set a new start above.")}
  huntMake();const t=$("huntProg");if(t&&HUNT)try{$("huntSum").scrollIntoView({block:"start",behavior:"smooth"})}catch(e){}}
 function huntNoLoc(){return '<div class="hwarn" role="status">📍 First tell us where: type a place in “Where” above (or tap 📡 Use my location), then tap <b>Make a hunt</b>.</div>'}
 $("hunt").addEventListener("click",async e=>{const b=e.target&&e.target.closest?e.target.closest("[data-ha]"):null;if(!b||b.disabled)return;const a=b.getAttribute("data-ha"),k=b.getAttribute("data-hk");
@@ -1442,8 +1459,35 @@ $("hunt").addEventListener("click",async e=>{const b=e.target&&e.target.closest?
 loadEvents=function(){};
 // the shared engine's status lines mention "Find activities"; on this page the button is "Make a hunt"
 (function(){const el=$("locStatus");const fix=()=>{const t=el.textContent;if(/Find activities/.test(t))el.textContent=t.replace(/“?Find activities”?/g,"“Make a hunt”")};new MutationObserver(fix).observe(el,{childList:true,characterData:true,subtree:true});fix()})();
+// ---- v1.15.1 starting point. Kept in memory only (HUNT_UI.startPt); never stored. Typed starts use the same geocode() as the Where box
+// (Photon first, one Nominatim search through the Worker only if Photon is slow or empty, 1-per-second spacing). "Use my current location"
+// asks the browser and sends the coordinates nowhere (no reverse lookup); its share links round it to ~100 m.
+function huntShort(l){const p=String(l||"").split(",").map(x=>x.trim()).filter(Boolean);return p.slice(0,p.length>2?2:p.length).join(", ")}
+function huntStartKey(){const p=HUNT_UI.startPt;return p?(+p.lat).toFixed(5)+","+(+p.lon).toFixed(5):"c"}
+let huntStartList=[];
+function huntStartPaint(msg,err){const p=HUNT_UI.startPt,el=$("huntStartStat");if(!el)return;
+ el.innerHTML=(p?`🚩 Starting at <b>${esc(p.label)}</b> <button type="button" class="linkbtn" data-hs="clear">Use the city center instead</button>`:`<button type="button" class="linkbtn" data-hs="focus">🚩 City center (tap to set an exact spot)</button>`)+(msg?`<div class="${err?"hwarn":"hint"}">${esc(msg)}</div>`:"");
+ const ul=$("huntStartList");if(huntStartList.length>1&&p){ul.innerHTML='<span>Not it? Try:</span>'+huntStartList.slice(0,5).map((x,i)=>x.name===p.label?"":`<button type="button" class="chip" data-hs="pick" data-hk="${i}">${esc(x.name)}</button>`).join("");ul.hidden=false}else{ul.innerHTML="";ul.hidden=true}}
+async function huntStartSet(){const inp=$("huntStartIn"),q=inp.value.trim();if(!q){HUNT_UI.startPt=null;huntStartList=[];huntStartPaint("Type an address or place, or use your current location.");return}
+ if(huntStartSet.busy)return;huntStartSet.busy=1;$("huntStartGo").disabled=true;huntStartPaint("Looking up “"+q+"”…");let list=[];
+ try{list=await geocode(q,1)}catch(e){list=[]}huntStartSet.busy=0;$("huntStartGo").disabled=false;
+ if(!list.length){huntStartList=[];huntStartPaint("Couldn’t find “"+q+"”. Try adding the street or city, e.g. “Campus Martius Park, Detroit”.",1);return}
+ const c=state.loc||PEND.loc;let near=list;if(c&&c.lat!=null){near=list.filter(x=>hav(+c.lat,+c.lon,x.lat,x.lon)<=30);
+  if(!near.length){huntStartList=[];const d=hav(+c.lat,+c.lon,list[0].lat,list[0].lon);huntStartPaint("“"+q+"” turned up "+list[0].name+", about "+Math.round(d)+" mi from "+(c.name||"").replace(/^📡\s*/,"").split(",")[0]+". Add the city to the address, or change “Where” above.",1);return}}
+ huntStartList=near;const t=near[0];HUNT_UI.startPt={lat:t.lat,lon:t.lon,label:t.name};huntStartPaint(HUNT?"Tap “Make a new hunt” to start from here.":"");if(HUNT)huntPaint()}
+$("huntStartGo").addEventListener("click",huntStartSet);
+$("huntStartIn").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();huntStartSet()}});
+$("huntStartGeo").addEventListener("click",()=>{if(!navigator.geolocation){huntStartPaint("Your browser can’t share its location here. Type an address instead.",1);return}
+ huntStartPaint("Getting your location…");navigator.geolocation.getCurrentPosition(p=>{const lat=+p.coords.latitude.toFixed(5),lon=+p.coords.longitude.toFixed(5);
+  HUNT_UI.startPt={lat,lon,label:"Your current location",mine:true};huntStartList=[];$("huntStartIn").value="";huntStartPaint(HUNT?"Tap “Make a new hunt” to start from here.":"");if(HUNT)huntPaint()},
+  e=>{huntStartPaint(e&&e.code===1?"Location permission was turned off. Type an address instead, or allow location for this site.":"Couldn’t get your location right now. Type an address instead.",1)},{enableHighAccuracy:true,timeout:15000,maximumAge:60000})});
+$("huntStartBox").addEventListener("click",e=>{const b=e.target&&e.target.closest?e.target.closest("[data-hs]"):null;if(!b)return;const a=b.getAttribute("data-hs");
+ if(a==="clear"){HUNT_UI.startPt=null;huntStartList=[];$("huntStartIn").value="";huntStartPaint(HUNT?"Tap “Make a new hunt” to start from the city center.":"")}
+ else if(a==="focus"){$("huntStartIn").focus()}
+ else if(a==="pick"){const x=huntStartList[+b.getAttribute("data-hk")];if(x){HUNT_UI.startPt={lat:x.lat,lon:x.lon,label:x.name};huntStartPaint(HUNT?"Tap “Make a new hunt” to start from here.":"")}}});
+huntStartPaint();
 function huntFromHash(){const m=/^#hunt=([A-Za-z0-9_-]{16,8000})$/.exec(location.hash||"");if(!m)return false;const h=huntDec(m[1]);if(!h){huntPaint('<div class="hwarn">That hunt link looks incomplete, so here’s a fresh start.</div>');return false}
- HUNT=h;HUNT_UI.n=h.n>=5?5:3;HUNT_UI.vibe=h.vibe;HUNT_UI.vpick=1;huntFetch();huntPaint();setTimeout(()=>{try{$("huntSum").scrollIntoView({block:"start"})}catch(e){}},60);return true}
+ HUNT=h;if(h.start.exact)HUNT_UI.startPt={lat:h.start.lat,lon:h.start.lon,label:h.start.label,mine:!!h.start.mine};HUNT.startKey=huntStartKey();huntStartPaint();HUNT_UI.n=h.n>=5?5:3;HUNT_UI.vibe=h.vibe;HUNT_UI.vpick=1;huntFetch();huntPaint();setTimeout(()=>{try{$("huntSum").scrollIntoView({block:"start"})}catch(e){}},60);return true}
 // back link keeps the searched place (the main page then runs its own Find for it)
 $("huntBack").addEventListener("click",function(){const l=state.loc||PEND.loc;if(l&&l.lat!=null){const sp=new URLSearchParams();sp.set("q",(l.name||"").replace(/^📡\s*/,""));sp.set("lat",(+l.lat).toFixed(3));sp.set("lon",(+l.lon).toFixed(3));if(state.date)sp.set("date",state.date);this.href="./?"+sp.toString()}});
 window.addEventListener("hashchange",huntFromHash);
