@@ -448,6 +448,9 @@ let nomLast=0,geoCache={};
 // Island, Chile; "Flint" -> Flint, MI). Islands named exactly as typed (Mykonos, Capri), parks, countries and towns that come first stay first.
 // v1.15.5: when the query looks like "City, Region", match the region to the state, state abbreviation or country code ("DC" matches District of Columbia,
 // not just the letters "dc" in a name) and prefer a city or town over a memorial, station or other POI. "Washington, DC" goes to the city, not DC War Memorial.
+// v1.15.6: a city or town is never pushed down as if it were a region (Photon tags big cities such as Lima, Jaipur and Sucre as type "district", which sent
+// "Lima" to Lima, Ohio). And if Photon's best answer is still only a street, house or station (it has no city "Cusco", only a farmhouse in Piura and streets),
+// tapping Find asks Nominatim once and puts its answer first ("Cusco" -> Cuzco, Peru; "Fiji" -> Fiji).
 function gNorm(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim()}
 const gAb={al:"alabama",ak:"alaska",az:"arizona",ar:"arkansas",ca:"california",co:"colorado",ct:"connecticut",de:"delaware",dc:"district of columbia",fl:"florida",ga:"georgia",hi:"hawaii",id:"idaho",il:"illinois",in:"indiana",ia:"iowa",ks:"kansas",ky:"kentucky",la:"louisiana",me:"maine",md:"maryland",ma:"massachusetts",mi:"michigan",mn:"minnesota",ms:"mississippi",mo:"missouri",mt:"montana",ne:"nebraska",nv:"nevada",nh:"new hampshire",nj:"new jersey",nm:"new mexico",ny:"new york",nc:"north carolina",nd:"north dakota",oh:"ohio",ok:"oklahoma",or:"oregon",pa:"pennsylvania",ri:"rhode island",sc:"south carolina",sd:"south dakota",tn:"tennessee",tx:"texas",ut:"utah",vt:"vermont",va:"virginia",wa:"washington",wv:"west virginia",wi:"wisconsin",wy:"wyoming",ab:"alberta",bc:"british columbia",mb:"manitoba",nb:"new brunswick",nl:"newfoundland and labrador",ns:"nova scotia",nt:"northwest territories",nu:"nunavut",on:"ontario",pe:"prince edward island",qc:"quebec",sk:"saskatchewan",yt:"yukon"};
 function gEx(st,cc,extra){if(!extra)return 1;const e=gNorm(extra);if(!e)return 1;const s=gNorm(st||""),code=String(cc||"").toLowerCase();if(s&&s===e)return 1;if(code&&code===e)return 1;if(s&&e.length>=3&&s.indexOf(e)>=0)return 1;if(gAb[e]&&s===gAb[e])return 1;if(gAb[s]&&gAb[s]===e)return 1;const ini=s.split(" ").filter(w=>w&&w!=="of"&&w!=="and"&&w!=="the"&&w!=="de"&&w!=="la"&&w!=="du").map(w=>w.charAt(0)).join("");if(ini&&ini===e)return 1;return 0}
@@ -455,25 +458,26 @@ async function geoPhoton(q){let list=[];const q1=gNorm(q.split(",")[0]),gTw=new 
  try{const j=await fetchJ0("https://photon.komoot.io/api/?limit=8&q="+encodeURIComponent(q),{},8000);const seen={};
   list=(j.features||[]).map(f=>{const r=f.properties||{},c=f.geometry&&f.geometry.coordinates;if(!c)return null;const nm=r.name||r.street||r.city||"";
    const tw=(r.osm_key==="place"&&/^(city|town|village|hamlet|municipality|borough|suburb|quarter|neighbourhood)$/.test(r.osm_value||""))||(r.osm_key==="boundary"&&r.type==="city");
-   const o={name:[nm,r.city&&r.city!==nm?r.city:"",r.state&&(r.state!==nm||r.type!=="state")?r.state:"",(r.countrycode||"").toUpperCase()].filter(Boolean).join(", "),lat:+c[1],lon:+c[0],cc:(r.countrycode||"").toUpperCase(),st:r.state||"",pk:/^(state|county|region|province|country|district)$/.test(r.type||"")||/^(state|county|region|province|country)$/.test(r.osm_value||"")?-1:0};
+   const o={name:[nm,r.city&&r.city!==nm?r.city:"",r.state&&(r.state!==nm||r.type!=="state")?r.state:"",(r.countrycode||"").toUpperCase()].filter(Boolean).join(", "),lat:+c[1],lon:+c[0],cc:(r.countrycode||"").toUpperCase(),st:r.state||"",pk:tw?0:/^(state|county|region|province|country|district)$/.test(r.type||"")||/^(state|county|region|province|country)$/.test(r.osm_value||"")?-1:0};
    const ex=!!q1&&gNorm(nm)===q1;if(tw&&ex)gTw.set(o,r.osm_value==="city"?2:1);
    const jk=/^(railway|highway|shop|amenity|office|building|public_transport|craft)$/.test(r.osm_key||"")||(r.osm_key==="place"&&/^(isolated_dwelling|farm|plot|square)$/.test(r.osm_value||""))?1:r.osm_key==="place"&&r.osm_value==="island"&&!ex?2:0;if(jk)gJk.set(o,jk);return o}).filter(x=>x&&x.name);
   const extra=q.split(",").slice(1).join(" ").trim().toLowerCase();list=list.map((x,i)=>[x,i]).sort((a,b)=>(extra?gEx(b[0].st,b[0].cc,extra)-gEx(a[0].st,a[0].cc,extra):0)||(extra?(gTw.get(b[0])||0)-(gTw.get(a[0])||0):0)||b[0].pk-a[0].pk||a[1]-b[1]).map(x=>x[0]);
   const em=x=>extra?gEx(x.st,x.cc,extra):true;const k0=list[0]&&gJk.get(list[0]);if(k0){const j=list.findIndex(x=>(gTw.get(x)||0)>=k0&&em(x)>=em(list[0]));if(j>0)list.unshift(list.splice(j,1)[0])}
-  list=list.filter(x=>!seen[x.name]&&(seen[x.name]=1));}catch(e){}
+  list=list.filter(x=>!seen[x.name]&&(seen[x.name]=1));if(list[0]&&gJk.get(list[0])===1)list.weak=1;}catch(e){}
  return list}
 async function geoNom(q){let list=[];const wait=nomLast+1100-Date.now();if(wait>0)await sleep(wait);nomLast=Date.now();
   try{const j=await fetchJ("https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&q="+encodeURIComponent(q),{},10000);
    list=j.map(r=>({name:r.display_name.split(",").filter(x=>!/^\s*\d[\d\s-]*$/.test(x)).slice(0,4).join(","),lat:+r.lat,lon:+r.lon,cc:((r.address||{}).country_code||"").toUpperCase()}))}catch(e){}
  return list}
 const geoInfl={};
-async function geocode(q,sure){const ck=q.toLowerCase();if(geoCache[ck])return geoCache[ck];
- let g=geoInfl[ck];if(!g){g=geoInfl[ck]={t0:Date.now(),ph:geoPhoton(q),nom:null};g.ph.then(()=>{if(geoInfl[ck]===g)delete geoInfl[ck]})}
- const nom=()=>g.nom||(g.nom=geoNom(q));let list=null;
+async function geocode(q,sure){const ck=q.toLowerCase();let list=geoCache[ck]||null,g=null;if(list&&!(sure&&list.weak))return list;
+ if(!list){g=geoInfl[ck];if(!g){g=geoInfl[ck]={t0:Date.now(),ph:geoPhoton(q),nom:null};g.ph.then(()=>{if(geoInfl[ck]===g)delete geoInfl[ck]})}
+ const nom=()=>g.nom||(g.nom=geoNom(q));
  if(sure){list=await Promise.race([g.ph,sleep(Math.max(0,g.t0+2500-Date.now())).then(()=>null)]);
   if(list===null)list=await new Promise(res=>{let n=2;const f=l=>{if(l.length)res(l);else if(!--n)res([])};g.ph.then(f);nom().then(f)})}
  else list=await g.ph;
- if(!list.length)list=await nom();
+ if(!list.length)list=await nom();}
+ if(sure&&list.weak){const n=await((g&&g.nom)||geoNom(q));if(n.length)list=n.concat(list)}
  if(list.length)geoCache[ck]=list;return list}
 let shown={q:"",list:[]};
 async function search(q){lastQ=q;const list=await geocode(q);
@@ -482,7 +486,7 @@ async function search(q){lastQ=q;const list=await geocode(q);
  list.forEach(p=>{const li=document.createElement("li");li.textContent=p.name;li.onclick=()=>{ul.hidden=true;ddPick(p)};ul.append(li)});ul.hidden=false}
 async function resolveTyped(){const q=$("loc").value.trim();clearTimeout(dT);$("sl").hidden=true;
  if(!q||(state.loc&&q===state.loc.name)){if(state.loc)setLoc(state.loc);else $("locStatus").textContent="👋 Where are we headed? Type a place or tap “Use my location”.";return}
- let list=shown.q===q?shown.list:null;if(!list||!list.length){$("locStatus").textContent="Looking up “"+q+"”…";lastQ=q;list=await geocode(q,1)}
+ let list=shown.q===q?shown.list:null;if(!list||!list.length||list.weak){$("locStatus").textContent="Looking up “"+q+"”…";lastQ=q;list=await geocode(q,1)}
  if($("loc").value.trim()!==q)return;
  if(!list.length){$("locStatus").innerHTML=`<span class="err">Couldn't find “${esc(q)}”. Try adding a state or country, e.g. “Madison, WI”.</span>`;return}
  setLoc(list[0])}
@@ -1262,7 +1266,7 @@ async function ddFind(auto){if(ddFind.busy)return;var S=ddForm(),same=!!state.lo
  try{var q=S.loc,p=null;clearTimeout(dT);$("sl").hidden=true;
   if(!q){ddBusy(false);ddMsg('<span class="err">Add a place in “Where” first (or tap 📡 Use my location), then tap Find activities.</span>');$("locStatus").textContent="👋 Where are we headed? Type a place or tap “Use my location”.";if(!auto)$("loc").focus();return}
   if(PEND.loc&&q===PEND.loc.name)p=PEND.loc;else if(state.loc&&q===state.loc.name)p=state.loc;
-  else{var list=shown.q===q?shown.list:null;if(!list||!list.length){$("locStatus").textContent="Looking up “"+q+"”…";lastQ=q;list=await geocode(q,1)}
+  else{var list=shown.q===q?shown.list:null;if(!list||!list.length||list.weak){$("locStatus").textContent="Looking up “"+q+"”…";lastQ=q;list=await geocode(q,1)}
    if($("loc").value.trim()!==q){ddBusy(false);ddDirty();return}
    if(!list.length){ddBusy(false);var m='<span class="err">Couldn’t find “'+esc(q)+'”. Try adding a state or country, e.g. “Madison, WI”.</span>';$("locStatus").innerHTML=m;ddMsg(m);return}p=list[0]}
   AP={people:S.people,budget:S.budget,setting:S.setting,radius:S.radius};state.moods.clear();S.moodList.forEach(function(x){state.moods.add(x)});
