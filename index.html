@@ -708,13 +708,15 @@ function osmProxied(url){if(!API_BASE||osmProxyOff)return "";let m=url.match(/^h
 // upstream error (502/429/timeout), the public server is down too, and a direct browser call would just fail CORS (Safari) and log errors.
 async function fetchJ(url,opt,ms){const px=osmProxied(url);if(px){try{return await fetchJ0(px,opt,ms)}catch(e){if(/HTTP (403|404|405)/.test(e.message))osmProxyOff=true;else if(!/network blocked\/unreachable/.test(e.message))throw e}}return fetchJ0(url,opt,ms)}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+// v1.15.8: Photon breaker. If Photon's first two tries both fail before any answer, stop asking it this search (Nominatim, Wikipedia and Overpass keep going), and after a failed search use one 8 s try per request for the rest of the session.
 async function photon(lat,lon,mi,key,onBatch,deadline){const km=Math.max(1,Math.min(mi*1.609,50)).toFixed(1);let ok=0,last="";
- let ix=0;async function worker(w){await sleep(w*400);while(ix<PH.length){const k=ix++;if(state.placesFor!==key||Date.now()>deadline)return;const tags=PH[k][1];
+ let pf=0;try{pf=+sessionStorage.getItem("dd_ph_fail")||0}catch(e){}let fails=0,quit=false;const tmo=pf?8000:18000,tries=pf?1:2;
+ let ix=0;async function worker(w){await sleep(w*400);while(ix<PH.length){if(quit)return;const k=ix++;if(state.placesFor!==key||Date.now()>deadline)return;const tags=PH[k][1];
   const url=`https://photon.komoot.io/reverse?lat=${(+lat).toFixed(5)}&lon=${(+lon).toFixed(5)}&radius=${km}&limit=50&lang=default`+tags.map(t=>"&osm_tag="+t).join("");
-  let j=null;for(let tr=0;tr<2&&!j;tr++){if(tr)await sleep(1500+Math.random()*2500);if(Date.now()>deadline-2000)break;try{j=await fetchJ(url,{},Math.min(18000,Math.max(2000,deadline-Date.now())))}catch(e){last=e.message}}
+  let j=null;for(let tr=0;tr<tries&&!j&&!quit;tr++){if(tr)await sleep(1500+Math.random()*2500);if(quit||Date.now()>deadline-2000)break;try{j=await fetchJ(url,{},Math.min(tmo,Math.max(2000,deadline-Date.now())))}catch(e){last=e.message;if(!ok&&++fails>=2)quit=true}}
   if(j){ok++;const els=[];for(const f of j.features||[]){const pp=f.properties||{};const xy=f.geometry&&f.geometry.coordinates;if(!pp.name||!xy||xy.length<2)continue;const t={name:pp.name};if(pp.osm_key)t[pp.osm_key]=pp.osm_value;els.push({type:{N:"node",W:"way",R:"relation"}[pp.osm_type]||"node",id:pp.osm_id,lat:xy[1],lon:xy[0],tags:t})}onBatch(els)}
   await sleep(300+Math.random()*150)}}
- await Promise.all([worker(0),worker(1)]);return ok?"":(last||"timed out")}
+ await Promise.all([worker(0),worker(1)]);try{sessionStorage.setItem("dd_ph_fail",ok?"0":String(pf+1))}catch(e){}return ok?"":(last||"timed out")}
 function updAttrib(){const w=curW();const a=["Weather: "+(w?(w.src==="nws"?"National Weather Service":w.src==="met"?"MET Norway (CC BY 4.0)":"Visual Crossing"):"NWS / MET Norway"),"Places: "+(state.src||"OpenStreetMap"),"Search: Photon / Nominatim","Wikipedia (CC BY-SA)"];$("attrib").textContent=a.join(" · ")+" · © OpenStreetMap contributors"}
 function hav(a,b,c,d){const R=3958.8,r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
 // ---------- scoring
