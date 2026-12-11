@@ -694,11 +694,14 @@ async function wikiSource(lat,lon,r,key,onBatch){const cc=((state.loc.name||"").
  return ok?"":(last||"failed")}
 const NOMQ=["park","museum","cinema","bowling","zoo","theatre","library","restaurant"];
 async function nomSource(lat,lon,mi,key,onBatch,deadline){const dl=mi/69,dn=mi/(69*Math.cos(lat*Math.PI/180));const vb=[lon-dn,lat+dl,lon+dn,lat-dl].map(x=>x.toFixed(4)).join(",");let ok=0,last="";
- for(const q of NOMQ){if(state.placesFor!==key||Date.now()>deadline-3000)break;const wait=nomLast+1100-Date.now();if(wait>0)await sleep(wait);nomLast=Date.now();
-  try{const j=await fetchJ(`https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(q)}&viewbox=${vb}&bounded=1&limit=40`,{},12000);ok++;
+ // v1.15.10: each search still starts on its own 1.1 s Nominatim slot, but no longer waits for the previous answer (at most 3 in flight),
+ // so one slow reply (often "cinema", 7-10 s) doesn't hold back the rest of the list.
+ let stop=false;const fl=new Set();
+ for(const q of NOMQ){while(fl.size>=3&&!stop)await Promise.race(fl);if(stop||state.placesFor!==key||Date.now()>deadline-3000)break;const wait=nomLast+1100-Date.now();if(wait>0)await sleep(wait);if(stop||state.placesFor!==key)break;nomLast=Date.now();
+  const pr=(async()=>{try{const j=await fetchJ(`https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(q)}&viewbox=${vb}&bounded=1&limit=40`,{},12000);ok++;
    const els=[];const rows=Array.isArray(j)?j:[];for(const x of rows){if(!x||!x.name||x.lat==null||x.lon==null)continue;const cat=x.category||x.class;if(!cat)continue;const t={name:x.name};t[cat]=x.type;els.push({type:x.osm_type,id:x.osm_id,lat:+x.lat,lon:+x.lon,tags:t})}if(state.placesFor===key)onBatch(els)}
-  catch(e){last=e.message;if(/HTTP 429|HTTP 403/.test(last))break}}
- return ok?"":(last||"failed")}
+  catch(e){last=e.message;if(/HTTP 429|HTTP 403/.test(last))stop=true}})();fl.add(pr);pr.then(()=>fl.delete(pr))}
+ await Promise.all([...fl]);return ok?"":(last||"failed")}
 // Photon reverse lookups: location-agnostic (no keywords), nearest-first, filtered by OSM tags
 const PH=[["fun",["tourism:museum","tourism:gallery","amenity:cinema","amenity:planetarium","amenity:theatre","leisure:bowling_alley","leisure:amusement_arcade","leisure:escape_game","leisure:miniature_golf","tourism:zoo","tourism:aquarium","tourism:theme_park","leisure:water_park","amenity:arts_centre","leisure:trampoline_park","amenity:boat_rental","leisure:hackerspace","man_made:observatory","leisure:adventure_park","leisure:high_ropes_course","leisure:dance","amenity:dancing_school","sport:climbing","sport:karting","sport:axe_throwing","aerialway:zip_line"]],
 ["parks",["leisure:park","leisure:garden","leisure:nature_reserve","natural:beach","tourism:viewpoint","leisure:dog_park"]],["food",["amenity:restaurant","amenity:cafe","shop:bakery","amenity:ice_cream","amenity:food_court","shop:pastry","shop:confectionery","shop:chocolate","craft:pottery"]],
