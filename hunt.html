@@ -216,6 +216,9 @@ dance:["Dance studio / hall","💃","in",["creative","active","social"],2,20,2],
 studio:["Paint-and-sip / pottery studio","🖌","in",["creative","social"],1,10,2],
 planetarium:["Planetarium","🔭","in",["nerdy","romantic","family","chill"],1,12,2]};
 // v1.14.19: animal cafés (cat/dog/owl cafés) that OSM maps as tourism=zoo are cafés, not zoos (Seoul: a ragdoll cat café showed as a 🦁 zoo in the top 5 Places).
+// v1.15.11: OSM "farm shop" (shop=farm) is used worldwide for produce, fruit, rice and egg shops. Only a farm shop whose name says farm,
+// orchard, ranch, cider mill, berries, pumpkins or pick-your-own counts as a Farm / orchard; one named as a market counts as a market; others are skipped.
+const FARM_OK=/\bfarms?\b|orchards?|\branch\b|\bacres\b|cider|berr(y|ies)|\bu-?pick|pick[- ]your[- ]own|pumpkin|vineyard|homestead|bauernhof|hofladen|\bferme\b|granja|fazenda|fattoria|masseria|gospodarstw|trang trại|nông trại|農園|農場|果樹園|农场|农庄|농장|과수원/i,FARM_SHOP_MKT=/market|markt|march[eé]|mercad|mercato|targ|rynek|bazaa?r/i;
 const ANIMAL_CAFE_RE=/caf[eé]|coffee|\bbar\b|lounge|카페|カフェ|喫茶|咖啡|kawiarni|kaffee/i;
 function classify(t){
  const l=t.leisure,a=t.amenity,to=t.tourism,s=t.sport,sh=t.shop;
@@ -237,7 +240,7 @@ function classify(t){
  if(to==="zoo")return ANIMAL_CAFE_RE.test(nm)?"cafe":"zoo"; if(to==="aquarium")return"aquarium"; if(to==="museum")return"museum"; if(to==="gallery"||a==="arts_centre")return"gallery";
  if(a==="cinema")return"cinema"; if(a==="theatre")return"theatre"; if(a==="library")return"library"; if(l==="ice_rink")return"icerink";
  if(l==="swimming_pool"||l==="sports_centre"&&s==="swimming")return"swim"; if(l==="miniature_golf")return"minigolf"; if(l==="golf_course")return"golf";
- if(sh==="farm"||l==="orchard"||t.landuse==="orchard"&&t.name)return"farm"; if(a==="pub"||a==="bar"||t.craft==="brewery"||t.microbrewery==="yes")return"brewery";
+ if(sh==="farm"&&!FARM_OK.test(nm))return FARM_SHOP_MKT.test(nm)?"market":null; if(sh==="farm"||l==="orchard"||t.landuse==="orchard"&&t.name)return"farm"; if(a==="pub"||a==="bar"||t.craft==="brewery"||t.microbrewery==="yes")return"brewery";
  if(a==="cafe")return"cafe"; if(a==="restaurant")return"restaurant"; if(a==="marketplace")return NOT_MARKET_RE.test(nm+" "+(t.description||""))?null:"market"; if(to==="viewpoint")return"viewpoint";
  if(t.natural==="beach"||l==="beach_resort")return"beach"; if(l==="nature_reserve")return"nature"; if(l==="sports_centre")return"sports";
  if(l==="dog_park")return"dog_park"; if(l==="garden")return"garden"; if(l==="playground")return"playground"; if(l==="park")return"park";
