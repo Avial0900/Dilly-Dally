@@ -907,7 +907,8 @@ async function loadTM(g){const {lat,lon}=state.loc;const d=state.date;
    const cost=min==null?2:min<=0?0:min<25?1:min<75?2:3;const io=/festival|fair|outdoor|park|amphitheat|stadium|field/i.test(txt+" "+(v.name||""))?"out":"in";
    const img=(e.images||[]).filter(x=>x.ratio==="1_1"||x.width<=400).sort((a,b)=>a.width-b.width)[0]||(e.images||[])[0];
    const vl=v.location?{lat:+v.location.latitude,lon:+v.location.longitude}:null;
-   return {cal:tmCal(e,v),name:e.name,event:true,url:e.url,time:e.dates&&e.dates.start&&(e.dates.start.localTime||"").slice(0,5),venue:v.name||"",city:v.city&&v.city.name,
+   const s0=(e.dates&&e.dates.start)||{},t0=!s0.timeTBA&&!s0.noSpecificTime&&s0.localTime&&!EV_LONG.test(txt)?evAt(s0.dateTime):0,t1=evAt(e.dates&&e.dates.end&&e.dates.end.dateTime);
+   return {endAt:t1||(t0?t0+EV_RUN_MS:0),cal:tmCal(e,v),name:e.name,event:true,url:e.url,time:e.dates&&e.dates.start&&(e.dates.start.localTime||"").slice(0,5),venue:v.name||"",city:v.city&&v.city.name,
     free:!!pr&&pr.min<=0&&(!pr.max||pr.max<=0),price:pr&&!(pr.min<=0&&(!pr.max||pr.max<=0))?`${pr.currency==="USD"?"$":pr.currency+" "}${Math.round(pr.min)}${pr.max&&pr.max!==pr.min?"–"+Math.round(pr.max):""}`:"",img:img&&img.url,genre:tmCn(cl.genre)||tmCn(cl.subGenre)||tmCn(cl.segment)||"Event",
     lat:vl&&vl.lat,lon:vl&&vl.lon,dist:vl?hav(+lat,+lon,vl.lat,vl.lon):null,meta:[e.name,"🎟",io,Array.from(new Set(moods)).slice(0,3),1,20,cost],deal:[],
     desc:String(e.description||e.info||"").trim(),note:String(e.pleaseNote||"").trim(),age:!!(e.ageRestrictions&&e.ageRestrictions.legalAgeEnforced),
@@ -1030,6 +1031,11 @@ const FREE_CATOK={concert:/concert|music|band|jazz|choir|sing|orchestra|perform|
 const FREE_UTIL=/tutoring|resume|job applic|work ready|medicare|tax|esl|english conversation|citizenship|drop-in help|social work|notary|legal|career|employment|homework help|detroit at work|flex hours|afterschool meals|libby|hoopla|wifi|printing|pick-up begins|take & make|homebound|delivery service|support group/i;
 // v1.14.9: more practical library services (homebound delivery, support groups) count as utilities: no vibe match, ranked last, no Add to calendar. Computer classes and one-on-one tech help are NOT utilities; they stay nerdy (Alex, Oct 30).
 function freeIndex(j){if(j._idx)return j._idx;j._idx=j.events.filter(e=>e&&e.title&&e.lat!=null&&e.lon!=null&&e.start).map(e=>{const s=String(e.start).slice(0,10);return {e,s,en:e.end?String(e.end).slice(0,10):s}});return j._idx}
+// v1.15.12: on the selected day, events that are already over (a free event past its end time, or a Ticketmaster show past its listed end, or that started over 3 h ago)
+// go to the bottom of the Events list under "Already over today", greyed out with no Add to calendar, and Surprise me skips them. Only times
+// that carry a time zone are used, so this is right for any city whatever the phone's time zone; all-day, multi-day and untimed events never count as over.
+const EV_RUN_MS=3*3600e3,EV_LONG=/festival|\bfest\b|\bfair\b|market|exhibit|expo\b|convention|experience|day pass|all[- ]day/i; // long-running Ticketmaster listings only end at their listed end time
+function evAt(s){s=String(s||"");if(!/T\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:?\d\d)$/.test(s))return 0;const t=Date.parse(s);return isFinite(t)?t:0}
 function freeItem(e,lat,lon){const t=e.title;let cat=e.category&&FREE_CAT[e.category]?e.category:"other";if(FREE_CATOK[cat]&&(!FREE_CATOK[cat].test(t)||(cat==="outdoors"&&e.indoor===true)))cat=cat==="outdoors"?"community":"library";
  let moods=FREE_CAT[cat].slice();(e.tags||[]).forEach(tg=>{const re=FREE_OK[tg];if(re&&re.test(t)&&moods.indexOf(tg)<0&&tg!=="chill"&&tg!=="cozy")moods.push(tg);if((tg==="chill"||tg==="cozy")&&cat!=="sports"&&moods.indexOf(tg)<0)moods.push(tg)});
  if(/jazz|orchestra|symphon|concert|lights|candle|ballet|poetry/i.test(t)&&!/kid|child|toddler|baby|preschool|ages \d/i.test(t)&&moods.indexOf("romantic")<0)moods.push("romantic");
@@ -1042,7 +1048,8 @@ function freeItem(e,lat,lon){const t=e.title;let cat=e.category&&FREE_CAT[e.cate
  const st=String(e.start),tm=/T(\d\d:\d\d)/.exec(st),te=e.end&&/T(\d\d:\d\d)/.exec(String(e.end));const multi=e.end&&String(e.end).slice(0,10)!==st.slice(0,10);
  let time=tm&&tm[1]!=="00:00"?tm[1]+(te&&!multi&&te[1]!=="00:00"?"–"+te[1]:""):"";if(multi)time=(time?time+" · ":"")+"runs through "+niceDate(String(e.end).slice(0,10));
  const io=e.indoor===true?"in":e.indoor===false?"out":"any";
- return {cal:freeCal(e),name:t,event:true,freeEv:true,free:true,util,url:e.url||"",lat:+e.lat,lon:+e.lon,dist:hav(+lat,+lon,+e.lat,+e.lon),time,venue:e.venue||"",genre:(cat==="other"?"Event":cat.replace(/^./,c=>c.toUpperCase()))+(e.city?" · "+e.city:""),price:"",
+ const endAt=multi||!tm||tm[1]==="00:00"?0:te&&te[1]!=="00:00"?evAt(e.end):evAt(st)&&evAt(st)+EV_RUN_MS;
+ return {endAt,cal:freeCal(e),name:t,event:true,freeEv:true,free:true,util,url:e.url||"",lat:+e.lat,lon:+e.lon,dist:hav(+lat,+lon,+e.lat,+e.lon),time,venue:e.venue||"",genre:(cat==="other"?"Event":cat.replace(/^./,c=>c.toUpperCase()))+(e.city?" · "+e.city:""),price:"",
   meta:[t,"🆓",io,moods,1,util?4:20,0],deal:[],notes:e.notes||"",desc:typeof e.description==="string"?e.description.trim():""}}
 // v1.13: regional feed ./data/free-events/index.json -> per-region files (bbox/date_range filtered), legacy single file as fallback.
 const FREE_PATH=/^free-events\/[a-z0-9-]+\.json$/;let freeIdx=null,freeIdxP=null,freeReg={},freeRegP={};
@@ -1080,11 +1087,13 @@ function renderEvents(ctx){const ev=state.ev;$("evTitle").textContent="Happening
  const fr=(ev.free||[]).map(e=>Object.assign(e,score(e,ctx)));fr.forEach(e=>{if(e.util){e.s-=5;e.why=["practical library service"]}});fr.sort((a,b)=>(a.util-b.util)||b.hits-a.hits||a.miss-b.miss||b.s-a.s||a.dist-b.dist);
  const mk=marketsFor(ctx);const dup=m=>fr.some(f=>hav(f.lat,f.lon,m.lat,m.lon)<0.5&&(f.name.toLowerCase().indexOf(m.name.toLowerCase())>=0||m.name.toLowerCase().indexOf(f.name.toLowerCase())>=0));
  mk.open=mk.open.filter(m=>!dup(m));mk.unk=mk.unk.filter(m=>!dup(m));
- const all=fr.concat(tm).sort((a,b)=>(!!a.util-!!b.util)||b.hits-a.hits||a.miss-b.miss||b.s-a.s||(a.dist||0)-(b.dist||0));
+ const now=Date.now();fr.concat(tm).forEach(e=>{e.over=!!e.endAt&&e.endAt<now});
+ const all=fr.concat(tm).sort((a,b)=>(!!a.over-!!b.over)||(!!a.util-!!b.util)||b.hits-a.hits||a.miss-b.miss||b.s-a.s||(a.dist||0)-(b.dist||0));
  // keep both sources visible in the first 5: at most 3 from one source when the other has items
- if(fr.length&&tm.length){const top=[],rest=[];let nf=0,nt=0;const h0=all.length?all[0].hits:0;all.forEach(i=>{const isF=!!i.freeEv;if(top.length<5&&i.hits===h0&&((isF&&nf<3)||(!isF&&nt<3))){top.push(i);isF?nf++:nt++}else rest.push(i)});all.length=0;top.concat(rest).forEach(i=>all.push(i))}evItems=all.concat(mk.open);
+ if(fr.length&&tm.length){const top=[],rest=[];let nf=0,nt=0;const h0=all.length?all[0].hits:0;all.forEach(i=>{const isF=!!i.freeEv;if(top.length<5&&!i.over&&i.hits===h0&&((isF&&nf<3)||(!isF&&nt<3))){top.push(i);isF?nf++:nt++}else rest.push(i)});all.length=0;top.concat(rest).forEach(i=>all.push(i))}evItems=all.concat(mk.open);
  {const sh=all.slice(0,state.show.ev);let cut=-1;if(ctx.moods.size){for(let k=0;k<all.length;k++)if(!all[k].hits){cut=k;break}}
-  sh.forEach((e,k)=>{if(k===cut)h+=`<div class="status evdiv" style="border-top:1px solid var(--bd);margin:10px 0 6px;padding-top:6px">${cut>0?"Other things happening that day":"No events found that day that match "+(ctx.moods.size>1?"those vibes":"that vibe")+", here are some others:"}</div>`;h+=evCard(e)})}
+  const cutO=all.findIndex(e=>e.over);
+  sh.forEach((e,k)=>{if(k===cutO)h+=`<div class="status evdiv" style="border-top:1px solid var(--bd);margin:10px 0 6px;padding-top:6px">${cutO>0?"Already over today":"Everything listed for today is already over:"}</div>`;else if(k===cut)h+=`<div class="status evdiv" style="border-top:1px solid var(--bd);margin:10px 0 6px;padding-top:6px">${cut>0?"Other things happening that day":"No events found that day that match "+(ctx.moods.size>1?"those vibes":"that vibe")+", here are some others:"}</div>`;h+=evCard(e)})}
  if(mk.open.length||mk.unk.length||state.mk.busy||state.mk.err){h+=`<h3 class="subh">🧺 Markets open that day ${mk.open.length?`<span class="cnt">(${mk.open.length})</span>`:""}</h3>`;
   if(state.mk.busy&&!mk.open.length&&!mk.unk.length)h+=`<div class="status">Looking for farmers markets…</div>`;
   if(!mk.open.length&&!state.mk.busy)h+=`<div class="status">No markets with confirmed hours for this date${mk.closed?` (${mk.closed} nearby closed that day)`:""}.</div>`;
@@ -1124,8 +1133,8 @@ document.addEventListener("click",ev=>{const a=ev.target.closest&&ev.target.clos
  try{const blob=new Blob([icsFor(e)],{type:"text/calendar;charset=utf-8"});const u=URL.createObjectURL(blob);const x=document.createElement("a");x.href=u;
   x.download=(String(e.name).replace(/[^\w\- ]+/g,"").trim().replace(/\s+/g,"-").slice(0,50)||"event")+".ics";document.body.appendChild(x);x.click();x.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}catch(x){}});
 // v1.14.24: event and place cards carry a "More info" button and a hidden details panel (detParts); the whole card is tappable.
-function evCard(e){const dp=detParts(e);return `<div class="res${dp.cls}">${e.img?`<img class="evimg" src="${esc(e.img)}" alt="" loading="lazy">`:""}<h3>${e.market?"🧺":e.freeEv?"🆓":"🎟"} ${esc(e.name)}</h3><div class="meta">${esc(e.genre)}${e.time?" · 🕒 "+esc(fmtTimeStr(e.time)):""}${e.venue?" · 📍 "+esc(e.venue):""}${e.dist!=null?` · ${e.dist.toFixed(1)} mi`:""}${e.price?" · "+esc(e.price):""}${e.free?' <span class="badge free">Free</span>':""}</div>
- ${e.market?holNote(e.oh):""}<div class="why">✅ ${esc(fmtTimeStr(e.why.join(" · ")||"happening that day"))}</div><div class="links">${dp.btn}${e.url?`<a href="${esc(e.url)}" target="_blank" rel="noopener">${e.freeEv?"ℹ️ Details":"🎫 Tickets"}</a>`:""}${e.lat?`<a href="https://www.google.com/maps/search/?api=1&query=${e.lat},${e.lon}" target="_blank" rel="noopener">🗺 Maps</a>`:""}${!e.market&&!e.util&&e.cal?`<a href="#" data-ics="${calKey(e)}">📅 Add to calendar</a>`:""}</div>${dp.pan}<div style="clear:both"></div></div>`}
+function evCard(e){const dp=detParts(e);return `<div class="res${dp.cls}"${e.over?' style="opacity:.65"':""}>${e.img?`<img class="evimg" src="${esc(e.img)}" alt="" loading="lazy">`:""}<h3>${e.market?"🧺":e.freeEv?"🆓":"🎟"} ${esc(e.name)}</h3><div class="meta">${esc(e.genre)}${e.time?" · 🕒 "+esc(fmtTimeStr(e.time)):""}${e.venue?" · 📍 "+esc(e.venue):""}${e.dist!=null?` · ${e.dist.toFixed(1)} mi`:""}${e.price?" · "+esc(e.price):""}${e.free?' <span class="badge free">Free</span>':""}</div>
+ ${e.market?holNote(e.oh):""}<div class="why">${e.over?"⏹ Already over":"✅ "+esc(fmtTimeStr(e.why.join(" · ")||"happening that day"))}</div><div class="links">${dp.btn}${e.url?`<a href="${esc(e.url)}" target="_blank" rel="noopener">${e.freeEv?"ℹ️ Details":"🎫 Tickets"}</a>`:""}${e.lat?`<a href="https://www.google.com/maps/search/?api=1&query=${e.lat},${e.lon}" target="_blank" rel="noopener">🗺 Maps</a>`:""}${!e.market&&!e.util&&!e.over&&e.cal?`<a href="#" data-ics="${calKey(e)}">📅 Add to calendar</a>`:""}</div>${dp.pan}<div style="clear:both"></div></div>`}
 // v1.14.24: tap a place, idea or event card (or its "More info" button) to open a short description and location details inline.
 // Nothing is fetched until a card is first opened, and each card is fetched once (kept in memory). Places: a Nominatim lookup through our
 // Worker (address, hours, website, phone, wikipedia/wikidata tags), then a Wikipedia summary when the place links an article. Events: the
@@ -1227,7 +1236,7 @@ function card(i,isPick){const [label,emo,io]=i.meta;const city=(state.loc.name||
  return `<div class="res${dp.cls}"><h3>${emo} ${nameHtml(i)}</h3><div class="meta">${i.anywhere?(i.near?`Near ${esc(i.near.name)} (${i.near.dist.toFixed(1)} mi)`:i.home?"At home":"Anywhere idea"):esc(label)} · ${io==="in"?"Indoor":io==="out"?"Outdoor":"In/Out"} · ~${cost}${i.dist!=null?` · ${i.dist.toFixed(1)} mi`:""}${t.opening_hours?` · 🕒 ${esc(fmtTimeStr(t.opening_hours))}`:""}</div>
  ${!i.anywhere&&t.opening_hours?holNote(t.opening_hours):""}${i.closed?`<div class="closed">⛔ Likely closed that day (per listed hours — verify)</div>`:""}<div class="why">✅ ${esc(i.why.join(" · ")||"a solid option")}</div>${i.deal.map(d=>`<div class="deal">🏷 ${esc(d)} — <b>typical, verify</b></div>`).join("")}<div class="links">${dp.btn}${links}</div>${dp.pan}</div>`}
 $("go").onclick=()=>ddFind();
-$("surprise").onclick=()=>{const pool=[];ranked.filter(i=>i.miss===0).slice(0,10).forEach(i=>pool.push(i));ideaPicks.slice(0,8).forEach(i=>pool.push(i));evItems.filter(i=>i.miss===0).slice(0,6).forEach(i=>pool.push(i));
+$("surprise").onclick=()=>{const pool=[];ranked.filter(i=>i.miss===0).slice(0,10).forEach(i=>pool.push(i));ideaPicks.slice(0,8).forEach(i=>pool.push(i));evItems.filter(i=>i.miss===0&&!i.over).slice(0,6).forEach(i=>pool.push(i));
  if(!pool.length){ranked.slice(0,6).concat(ideaPicks.slice(0,6)).forEach(i=>pool.push(i))}if(!pool.length)return;const p=pool[Math.floor(Math.random()*pool.length)];
  const c=$("pickCard");c.hidden=false;c.className="card pick";c.innerHTML="<h2>🎲 Surprise pick</h2>"+(p.event?evCard(p):card(p,true));const k=p.event||p.market||p.freeEv?"ev":ideaPicks.indexOf(p)>=0?"id":"pl";c.setAttribute("data-tab",k);if(typeof setTab==="function")setTab(k);c.scrollIntoView({behavior:"smooth",block:"center"})};
 (function(){const _sl=setLoc,_sd=selectDate;setLoc=function(p){state.show={pl:5,id:5,ev:5,mk:5};state.ev.key="";state.mk.key="";_sl(p);loadEvents()};selectDate=function(d,u){_sd(d,u);if(state.loc)loadEvents()}})();
@@ -1243,7 +1252,7 @@ function tabBusy(k){if(k==="pl")return /…/.test($("plStatus").textContent);if(
 function refreshTabs(){const src={pl:"plCount",id:"idCount",ev:"evCount"};TABS.forEach(k=>{const m=($(src[k]).textContent||"").match(/\d+/);const n=m?m[0]:"";
   const busy=state.loc&&tabBusy(k);$("tc-"+k).innerHTML=(n?"("+n+")":"")+(busy?' <span class="spin" role="status" aria-label="loading"></span>':"");
   $("tab-"+k).setAttribute("aria-busy",busy?"true":"false")});
- const hot=evItems.some(i=>!i.market&&i.miss===0&&!i.util);$("td-ev").hidden=!hot;$("tab-ev").setAttribute("aria-label","Events"+($("evCount").textContent?" "+$("evCount").textContent:"")+(hot?", vibe-matched events":""))}
+ const hot=evItems.some(i=>!i.market&&i.miss===0&&!i.util&&!i.over);$("td-ev").hidden=!hot;$("tab-ev").setAttribute("aria-label","Events"+($("evCount").textContent?" "+$("evCount").textContent:"")+(hot?", vibe-matched events":""))}
 (function(){let q=0;const mo=new MutationObserver(()=>{if(q)return;q=setTimeout(()=>{q=0;refreshTabs()},60)});
  ["secPlaces","secIdeas","secEvents"].forEach(id=>mo.observe($(id),{childList:true,subtree:true,characterData:true}));
  TABS.forEach(k=>{const b=$("tab-"+k);b.onclick=()=>setTab(k,false,true);b.onkeydown=e=>{const i=TABS.indexOf(k);let n=-1;
