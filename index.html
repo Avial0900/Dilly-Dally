@@ -129,7 +129,7 @@ const VIATOR={base:"https://www.viator.com/searchResults/all",pid:"P00328934",mc
  places:{escape:"escape",attraction:"things",museum:"museum",planetarium:"museum"},
  museumWordRx:/\b(museums?|museu|museo|musée|gallery|galleries|galerie|galería|galeria|art institute|institute of arts?|exhibit(ion)?s?|planetarium|science cent(er|re))\b|博物館|美術館/i,
  galleryRx:/\b(museum|museu|museo|musée|museum of art|art institute|institute of arts)\b|博物館|美術館/i,
- sightsRx:/\b(palace|palácio|palacio|palais|castle|castelo|castillo|château|fortress|fort|cathedral|basilica|monastery|mosteiro|abbey|tower|torre|lighthouse|monument|fountain|landmark|old town|historic district|historic site|aqueduct|ruins|temple|shrine)\b|寺|神社|城/i,
+ sightsRx:/\b(palace|palácio|palacio|palais|castle|castelo|castillo|château|fortress|fort|cathedral|basilica|monastery|mosteiro|abbey|tower|torre|lighthouse|monument|landmark|old town|historic district|historic site|aqueduct|ruins|temple|shrine)\b|寺|神社|城/i,
  notSightsRx:/\b(building|house|home|center|centre|nature|park|school|office|hall|barn|hills?|apartments?|store|shop|farm)\b/i,
  nameRules:[[/\b(ghost|haunted|paranormal) (tours?|walks?)\b/i,"ghost"],[/\b(histor(y|ic|ical)|heritage) (walking )?tours?\b/i,"history"],[/\b(kayak|canoe|paddle ?board|paddling|sup)s?\b|\bcanoe livery\b/i,"kayak"],
   [/\b(bike|bicycle|cycling|segway) (tours?|rentals?|hire)\b/i,"bike"],[/\bday trips?\b/i,"daytrip"],
@@ -144,7 +144,7 @@ function viatorCat(i){if(i.ev||i.event||i.tm||i.freeEv||i.market||i.hol)return n
  const c=i.c||classify(i.tags||{}),n=i.name||"";if(c&&VIATOR.noCats.indexOf(c)>=0)return null;
  for(const r of VIATOR.nameRules)if(r[0].test(n))return r[1];if(!c)return null;
  if(c==="gallery")return VIATOR.galleryRx.test(n)?"museum":null;
- if(c==="attraction"){if(VIATOR.galleryRx.test(n))return "museum";if(!VIATOR.sightsRx.test(n)||VIATOR.notSightsRx.test(n))return null}
+ if(c==="attraction"){if(isFreeLandmark(i))return null;if(VIATOR.galleryRx.test(n))return "museum";if(!VIATOR.sightsRx.test(n)||VIATOR.notSightsRx.test(n))return null}
  if(c==="museum"){const t=i.tags||{};if(/\b(building|apartments?|house)$/i.test(n))return null;
   if(!VIATOR.museumWordRx.test(n)&&!(i.wiki||t.wikidata||t.wikipedia||t.website||t["contact:website"]))return null}
  return VIATOR.places[c]||null}
@@ -153,6 +153,11 @@ function nameHtml(i){const city=viatorCity(),type=city?viatorCat(i):null,u=type?
 // v1.14.6: separate city + date-night Viator search lines (on top of name-only links)
 function viatorPromo(type,label,city){const u=city?viatorUrl(type,city):null;if(!u)return "";
  return `<p class="vpromo"><a class="vlink" href="${esc(u)}" target="_blank" rel="sponsored noopener" title="Search tours &amp; experiences for ${esc(VIATOR.types[type][0])} in ${esc(city)} on Viator (affiliate link)">${esc(label)}</a> <small class="via">via Viator ↗</small></p>`}
+// v1.15.13: outdoor public landmarks (statues, fountains, memorials, plaques, historic markers, obelisks) are outdoor and free, never $ or Viator links.
+const FREE_LANDMARK_RE=/\b(statues?|est[aá]tuas?|fountains?|fontes?|fontaines?|fontanas?|brunnen|memorials?|plaques?|historic(al)? markers?|obelisks?|cenotaphs?|busts?|sculptures?)\b/i;
+const PAID_LANDMARK_RE=/\b(museums?|museu|museo|mus[eé]e|galleries|gallery|center|centre|hall of fame|palace|pal[aá]cio|castle|castelo|tower|torre|aquarium|zoo|theater|theatre|cinema|statue of (liberty|unity))\b/i;
+function isFreeLandmark(p){if(!p||p.c!=="attraction")return false;const t=p.tags||{},nm=p.name||"",txt=nm+" "+(t.description||"");if(t.fee==="yes"||t.charge||PAID_LANDMARK_RE.test(nm))return false;return t.amenity==="fountain"||t.historic==="memorial"||t.artwork_type==="statue"||t.artwork_type==="sculpture"||FREE_LANDMARK_RE.test(txt)}
+function placeMeta(p){const m=CATS[p.c];return isFreeLandmark(p)?[m[0],m[1],"out",m[3],m[4],m[5],0]:m}
 const CATS={
 park:["Park","🌳","out",["chill","family","active","romantic"],1,30,0],
 nature:["Nature reserve","🦌","out",["chill","adventurous","romantic"],1,12,0],
@@ -759,7 +764,7 @@ function moodCut(list,ctx){if(!ctx.moods.size)return -1;for(let k=0;k<list.lengt
 function moodDiv(cut,other,kind,ctx){return `<div class="status evdiv" style="border-top:1px solid var(--bd);margin:10px 0 6px;padding-top:6px">${cut>0?other:"No "+kind+" found that match "+(ctx.moods.size>1?"those vibes":"that vibe")+", here are some others:"}</div>`}
 function render(){if(!state.loc)return;const ctx=mkCtx();
  // 1) places
- const items=state.places.map(p=>Object.assign({},p,{meta:CATS[p.c],deal:dealsFor(p,ctx.dow)}));
+ const items=state.places.map(p=>Object.assign({},p,{meta:placeMeta(p),deal:dealsFor(p,ctx.dow)}));
  items.forEach(i=>Object.assign(i,score(i,ctx)));const foodie=state.moods.has("foodie");
  const tier=i=>{const t=TIER[i.c]||2;if(state.moods.size&&t<3)return 1;return foodie?(t===3?0:t):t};
  items.sort((a,b)=>b.hits-a.hits||a.miss-b.miss||tier(a)-tier(b)||b.s-a.s);
