@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.15.15 — 2026-12-22 (built on live v1.15.14)
+- **What was wrong:** every library card worldwide showed the US-specific tip "Many libraries lend free museum/state-park passes", even in countries without US state parks (for example, Central Library in Dublin, Ireland).
+- **What changed:** `dealsFor` now checks whether the current location is in the US (`state.loc.cc === "US"`, falling back to `isUS(lat, lon)` when `cc` is absent) and shows "Many libraries lend free museum or cultural passes" outside the US while keeping "Many libraries lend free museum/state-park passes" in the US. Applied to `index.html` and `hunt.html` only: no Worker change, no new requests, scripts or services, and the layout, tabs, counts, links, analytics and privacy page are unchanged.
+
 ## v1.15.14 — 2026-12-21 (built on live v1.15.13)
 - **What was wrong:** when a place or market closes at midnight, OpenStreetMap writes the end as 00:00 or 24:00. The 12-hour display turned that into 12:00 AM, and when the start was also in the morning it dropped the start's AM, so the range read like a morning closing. In Lisbon on Monday, Mercado da Ribeira (listed Mo–We 10:00–00:00) showed on the Events tab as `🕒 10:00–12:00 AM`, which looks like it closes at noon or in the early morning instead of at midnight.
 - **What changed:** a time range that ends at midnight (00:00 or 24:00) and does not also start at midnight now keeps the start's AM or PM and says "midnight" for the end, for example `10:00 AM – midnight`. Other ranges are unchanged, including noon (`10:00 AM – 12:00 PM`) and overnight ranges that end after midnight (`10:00–2:00 AM`). Calendar (.ics) files are unchanged. This change is in index.html and hunt.html only: no Worker change, no new services, requests or scripts, and the layout, tabs, features, links, analytics and privacy page are all the same.

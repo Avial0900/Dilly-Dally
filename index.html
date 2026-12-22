@@ -423,7 +423,7 @@ const DEALS=[
  [null,"restaurant",[1,2],"Many restaurants run early-week specials"],
  [null,"zoo",[],"Some zoos have discounted resident/winter days"],
  [/Dave ?& ?Buster/i,"arcade",[3],"Dave & Buster's half-price games days (typical, often Wed)"],
- [null,"library",[0,1,2,3,4,5,6],"Many libraries lend free museum/state-park passes"]];
+ [null,"library",[0,1,2,3,4,5,6],"Many libraries lend free museum/state-park passes","Many libraries lend free museum or cultural passes"]];
 let locGen=0;let state={loc:null,wx:null,day:0,places:[],moods:new Set(),placesFor:""};let placeGen=0;
 const LS=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
@@ -737,8 +737,8 @@ function updAttrib(){const w=curW();const a=["Weather: "+(w?(w.src==="nws"?"Nati
 function hav(a,b,c,d){const R=3958.8,r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
 // ---------- scoring
 function wantSetting(){const s=fv("setting");if(s!=="auto")return s;const w=curW();if(!w||w.cls==="unknown")return"any";return w.cls==="nice"?"outdoor":w.cls==="indoor"?"indoor":"any"}
-function dealsFor(p,dow){const out=[];const nm=((p.tags&&p.tags.brand)||"")+" "+p.name;let specific=false;
- for(const [re,cat,days,txt] of DEALS){if(cat&&cat!==p.c)continue;if(re){if(re.test(nm)&&days.includes(dow)){out.push(txt);specific=true}}else if(!specific&&days.includes(dow))out.push(txt)}
+function dealsFor(p,dow){const out=[];const nm=((p.tags&&p.tags.brand)||"")+" "+p.name;const us=state.loc&&(state.loc.cc?state.loc.cc==="US":isUS(+state.loc.lat,+state.loc.lon));let specific=false;
+ for(const [re,cat,days,txt,intl] of DEALS){if(cat&&cat!==p.c)continue;const t=!us&&intl?intl:txt;if(re){if(re.test(nm)&&days.includes(dow)){out.push(t);specific=true}}else if(!specific&&days.includes(dow))out.push(t)}
  return out.slice(0,1)}
 function score(item,ctx){const [label,,io,moods,mn,mx,cost]=item.meta;let s=0,why=[],miss=0;
  const set=ctx.setting;if(set==="indoor"){if(io==="out"){s-=4;miss++}else{s+=2;why.push(ctx.auto?"good pick for "+ctx.wxWord:"indoor")}}
