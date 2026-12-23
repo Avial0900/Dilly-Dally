@@ -169,7 +169,12 @@ function viatorPromo(type,label,city){const u=city?viatorUrl(type,city):null;if(
 const FREE_LANDMARK_RE=/\b(statues?|est[aá]tuas?|fountains?|fontes?|fontaines?|fontanas?|brunnen|memorials?|plaques?|historic(al)? markers?|obelisks?|cenotaphs?|busts?|sculptures?)\b/i;
 const PAID_LANDMARK_RE=/\b(museums?|museu|museo|mus[eé]e|galleries|gallery|center|centre|hall of fame|palace|pal[aá]cio|castle|castelo|tower|torre|aquarium|zoo|theater|theatre|cinema|statue of (liberty|unity))\b/i;
 function isFreeLandmark(p){if(!p||p.c!=="attraction")return false;const t=p.tags||{},nm=p.name||"",txt=nm+" "+(t.description||"");if(t.fee==="yes"||t.charge||PAID_LANDMARK_RE.test(nm))return false;return t.amenity==="fountain"||t.historic==="memorial"||t.artwork_type==="statue"||t.artwork_type==="sculpture"||FREE_LANDMARK_RE.test(txt)}
-function placeMeta(p){const m=CATS[p.c];return isFreeLandmark(p)?[m[0],m[1],"out",m[3],m[4],m[5],0]:m}
+// v1.15.16: observation towers and skydecks tagged tourism=viewpoint are In/Out and paid, not Outdoor & Free.
+const OBS_TOWER_RE=/\b(observation\s*(tower|deck|wheel)|sky\s*deck|skydeck|skytree|space\s*needle|fernsehturm|fernsicht|euromast|top\s+of\s+the\s+rock|tower|torre|turm)\b/i;
+const FREE_TOWER_RE=/\b(fire|lookout|watch|water|clock|bell|radio|cell|signal|ranger|bird|wildlife|ruins?|old|ancient|medieval|defensive|martello|fort|castle)\s*(tower|torre|turm)\b/i;
+const NOT_OBS_RE=/\b(viewpoint|overlook|vista|view\s+of|photo\s+spot|mirador|belvedere|bridge)\b/i;
+function isObsTower(p){if(!p||p.c!=="viewpoint")return false;const t=p.tags||{},nm=p.name||"";if(t.fee==="no")return false;if(t["tower:type"]==="observation")return true;return OBS_TOWER_RE.test(nm)&&!FREE_TOWER_RE.test(nm)&&!NOT_OBS_RE.test(nm)}
+function placeMeta(p){const m=CATS[p.c];if(isFreeLandmark(p))return[m[0],m[1],"out",m[3],m[4],m[5],0];if(isObsTower(p))return["Observation tower","🗼","both",m[3],m[4],m[5],2];if(p&&p.c==="viewpoint"&&p.tags&&(p.tags.fee==="yes"||p.tags.charge))return[m[0],m[1],m[2],m[3],m[4],m[5],1];return m}
 const CATS={
 park:["Park","🌳","out",["chill","family","active","romantic"],1,30,0],
 nature:["Nature reserve","🦌","out",["chill","adventurous","romantic"],1,12,0],
