@@ -697,7 +697,10 @@ function wikiIsEvent(title,desc){desc=desc||"";if(WIKI_EV_YEAR.test(title))retur
 const WIKI_NOT_PLACE=/^((a |an )?((?!(in|of|at|near|on|for|with)\b)[\w-]+ ){0,2}(housing (development|estate|complex|project)|residential (area|building|complex|development|estate)|apartment (building|complex|block)|suburb|neighbou?rhood|township|subdivision|gated community|(primary |secondary |high |private |public |independent )?school|college campus)\b|(former|defunct|demolished|disused|closed)\b)/i;
 const WIKI_WORSHIP=/\b(synagogue|shul|church|mosque|chapel|parish|congregation|masjid)\b/i;
 const WIKI_PLACE_KEEP=/museum|\bnow\b|historic|heritage|landmark|cathedral|basilica|temple|shrine|monument|memorial|ruins?|attraction|gallery|national park|nature reserve/i;
-function wikiNotPlace(title,desc){desc=desc||"";if(WIKI_PLACE_KEEP.test(title+" "+desc))return false;return WIKI_NOT_PLACE.test(desc)||WIKI_WORSHIP.test(desc)}
+// v1.15.17: skip Wikipedia list and overview articles ("Parks and gardens of Melbourne", "List of museums in ...", "Museums in ...").
+const WIKI_LIST_TITLE=/^(list|index|outline|timeline|history|architecture|culture) of\b|^(tourism|public art|outdoor sculptures) in\b|^(parks and gardens|gardens and parks) (of|in)\b|^(parks|gardens|museums|galleries|libraries|theatres?|cinemas|bridges|landmarks|monuments|attractions|beaches|zoos|markets|restaurants) in\b/i;
+const WIKI_LIST_DESC=/^(wikim?edia|wikipedia) list article\b|^(list|overview) of\b/i;
+function wikiNotPlace(title,desc){desc=desc||"";if(WIKI_LIST_TITLE.test(title)||WIKI_LIST_DESC.test(desc))return true;if(WIKI_PLACE_KEEP.test(title+" "+desc))return false;return WIKI_NOT_PLACE.test(desc)||WIKI_WORSHIP.test(desc)}
 async function wikiSource(lat,lon,r,key,onBatch){const cc=((state.loc.name||"").split(",").pop()||"").trim().toUpperCase();const langs=["en"];if(CC_LANG[cc])langs.push(CC_LANG[cc]);
  const rad=Math.min(10000,Math.max(500,r));let ok=0,last="";
  await Promise.all(langs.map(async lg=>{try{const j=await fetchJ(`https://${lg}.wikipedia.org/w/api.php?action=query&generator=geosearch&ggscoord=${(+lat).toFixed(5)}|${(+lon).toFixed(5)}&ggsradius=${rad}&ggslimit=200&prop=description|coordinates&colimit=max&format=json&origin=*`,{},15000);ok++;
