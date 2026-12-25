@@ -712,7 +712,10 @@ const WIKI_PLACE_KEEP=/museum|\bnow\b|historic|heritage|landmark|cathedral|basil
 // v1.15.17: skip Wikipedia list and overview articles ("Parks and gardens of Melbourne", "List of museums in ...", "Museums in ...").
 const WIKI_LIST_TITLE=/^(list|index|outline|timeline|history|architecture|culture) of\b|^(tourism|public art|outdoor sculptures) in\b|^(parks and gardens|gardens and parks) (of|in)\b|^(parks|gardens|museums|galleries|libraries|theatres?|cinemas|bridges|landmarks|monuments|attractions|beaches|zoos|markets|restaurants) in\b/i;
 const WIKI_LIST_DESC=/^(wikim?edia|wikipedia) list article\b|^(list|overview) of\b/i;
-function wikiNotPlace(title,desc){desc=desc||"";if(WIKI_LIST_TITLE.test(title)||WIKI_LIST_DESC.test(desc))return true;if(WIKI_PLACE_KEEP.test(title+" "+desc))return false;return WIKI_NOT_PLACE.test(desc)||WIKI_WORSHIP.test(desc)}
+// v1.15.18: skip closed/defunct/demolished/planned Wikipedia venues even when they match WIKI_PLACE_KEEP (museum, gallery, historic); keep repurposed venues ("now ...") and ruins.
+const WIKI_GONE_DESC=/^(a |an )?(former|defunct|demolished|disused|closed|destroyed|planned|proposed|unbuilt)\b/i;
+const WIKI_STILL_OPEN=/\b(now|currently|today|converted into|turned into|ruins?)\b/i;
+function wikiNotPlace(title,desc){desc=desc||"";if(WIKI_LIST_TITLE.test(title)||WIKI_LIST_DESC.test(desc))return true;if(WIKI_GONE_DESC.test(desc)&&!WIKI_STILL_OPEN.test(desc))return true;if(WIKI_PLACE_KEEP.test(title+" "+desc))return false;return WIKI_NOT_PLACE.test(desc)||WIKI_WORSHIP.test(desc)}
 async function wikiSource(lat,lon,r,key,onBatch){const cc=((state.loc.name||"").split(",").pop()||"").trim().toUpperCase();const langs=["en"];if(CC_LANG[cc])langs.push(CC_LANG[cc]);
  const rad=Math.min(10000,Math.max(500,r));let ok=0,last="";
  await Promise.all(langs.map(async lg=>{try{const j=await fetchJ(`https://${lg}.wikipedia.org/w/api.php?action=query&generator=geosearch&ggscoord=${(+lat).toFixed(5)}|${(+lon).toFixed(5)}&ggsradius=${rad}&ggslimit=200&prop=description|coordinates&colimit=max&format=json&origin=*`,{},15000);ok++;
