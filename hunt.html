@@ -658,6 +658,10 @@ async function loadPlaces(){if(!state.loc)return;const gen=++placeGen;const {lat
  function lev2(a,b){if(a===b)return true;if(Math.abs(a.length-b.length)>2)return false;let pr=[];for(let j=0;j<=b.length;j++)pr[j]=j;for(let i=1;i<=a.length;i++){const cu=[i];let mn=i;for(let j=1;j<=b.length;j++){cu[j]=Math.min(pr[j]+1,cu[j-1]+1,pr[j-1]+(a[i-1]===b[j-1]?0:1));if(cu[j]<mn)mn=cu[j]}if(mn>2)return false;pr=cu}return pr[b.length]<=2}
  function ingest(elements,src,prefer){let n=0;for(const e of elements){const t=e.tags||{};const c=classify(t);if(!c)continue;const la=(e.lat!=null?e.lat:(e.center&&e.center.lat)),lo=(e.lon!=null?e.lon:(e.center&&e.center.lon));if(la==null)continue;
   const d=hav(lat,lon,la,lo);if(d>mi*1.05)continue;const name=t.name||CATS[c][0];const k=c+"|"+name.toLowerCase();const p={name,c,lat:la,lon:lo,dist:d,tags:t,id:e.type+"/"+e.id,wiki:e.wiki};
+  // v1.15.19: the same place can come from English Wikipedia and the local-language Wikipedia under different names
+  // (e.g. "Edward VII Park" / "Parque Eduardo VII" in Lisbon). Both share one Wikidata item, so keep only one, preferring English.
+  if(e.wiki&&e.qid){p.qid=e.qid;const qi=state.places.findIndex(q=>q.wiki&&q.qid===e.qid);
+   if(qi>=0){const q=state.places[qi];if(/^wiki\/en/.test(p.id)&&!/^wiki\/en/.test(q.id)){state.places[qi]=p;seen[k]=qi}continue}}
   if(seen[k]!=null){if(prefer)state.places[seen[k]]=p;continue}
   const nn=dupNorm(name);if(nn.length>=6){let dj=-1;for(let j=0;j<state.places.length;j++){const q=state.places[j];if(Math.abs(q.lat-la)>0.0015||hav(q.lat,q.lon,la,lo)>0.093)continue;const qn=dupNorm(q.name);if(qn.length>=6&&lev2(nn,qn)){dj=j;break}}
    if(dj>=0){const q=state.places[dj];if(Object.keys(t).length>Object.keys(q.tags||{}).length)state.places[dj]=p;seen[k]=dj;continue}}
@@ -718,9 +722,9 @@ const WIKI_STILL_OPEN=/\b(now|currently|today|converted into|turned into|ruins?)
 function wikiNotPlace(title,desc){desc=desc||"";if(WIKI_LIST_TITLE.test(title)||WIKI_LIST_DESC.test(desc))return true;if(WIKI_GONE_DESC.test(desc)&&!WIKI_STILL_OPEN.test(desc))return true;if(WIKI_PLACE_KEEP.test(title+" "+desc))return false;return WIKI_NOT_PLACE.test(desc)||WIKI_WORSHIP.test(desc)}
 async function wikiSource(lat,lon,r,key,onBatch){const cc=((state.loc.name||"").split(",").pop()||"").trim().toUpperCase();const langs=["en"];if(CC_LANG[cc])langs.push(CC_LANG[cc]);
  const rad=Math.min(10000,Math.max(500,r));let ok=0,last="";
- await Promise.all(langs.map(async lg=>{try{const j=await fetchJ(`https://${lg}.wikipedia.org/w/api.php?action=query&generator=geosearch&ggscoord=${(+lat).toFixed(5)}|${(+lon).toFixed(5)}&ggsradius=${rad}&ggslimit=200&prop=description|coordinates&colimit=max&format=json&origin=*`,{},15000);ok++;
+ await Promise.all(langs.map(async lg=>{try{const j=await fetchJ(`https://${lg}.wikipedia.org/w/api.php?action=query&generator=geosearch&ggscoord=${(+lat).toFixed(5)}|${(+lon).toFixed(5)}&ggsradius=${rad}&ggslimit=200&prop=description|coordinates|pageprops&ppprop=wikibase_item&colimit=max&format=json&origin=*`,{},15000);ok++;
   const pages=(j.query&&j.query.pages)||{};const els=[];for(const id in pages){const pg=pages[id];const co=pg.coordinates&&pg.coordinates[0];if(!co||co.lat==null||co.lon==null)continue;if(wikiIsEvent(pg.title,pg.description)||wikiNotPlace(pg.title,pg.description))continue;const txt=pg.title+" "+(pg.description||"");const tg=wikiClass(txt);if(!tg)continue;const kv=tg.split("=");
-   const t={name:pg.title.replace(/\s*\(.*\)$/,""),website:`https://${lg}.wikipedia.org/?curid=${pg.pageid}`,description:pg.description||""};t[kv[0]]=kv[1];els.push({type:"wiki",id:lg+pg.pageid,wiki:true,lat:co.lat,lon:co.lon,tags:t})}
+   const t={name:pg.title.replace(/\s*\(.*\)$/,""),website:`https://${lg}.wikipedia.org/?curid=${pg.pageid}`,description:pg.description||""};const qid=(pg.pageprops&&pg.pageprops.wikibase_item)||"";t[kv[0]]=kv[1];els.push({type:"wiki",id:lg+pg.pageid,wiki:true,qid:/^Q\d+$/.test(qid)?qid:"",lat:co.lat,lon:co.lon,tags:t})}
   if(state.placesFor===key)onBatch(els)}catch(e){last=e.message}}));
  return ok?"":(last||"failed")}
 const NOMQ=["park","museum","cinema","bowling","zoo","theatre","library","restaurant"];
