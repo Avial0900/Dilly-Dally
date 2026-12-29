@@ -144,7 +144,7 @@ function viatorCat(i){if(i.ev||i.event||i.tm||i.freeEv||i.market||i.hol)return n
  const c=i.c||classify(i.tags||{}),n=i.name||"";if(c&&VIATOR.noCats.indexOf(c)>=0)return null;
  for(const r of VIATOR.nameRules)if(r[0].test(n))return r[1];if(!c)return null;
  if(c==="gallery")return VIATOR.galleryRx.test(n)?"museum":null;
- if(c==="attraction"){if(isFreeLandmark(i))return null;if(isMonument(n,i.tags||{})&&!PAID_LANDMARK_RE.test(n))return null;if(VIATOR.galleryRx.test(n))return "museum";if(!VIATOR.sightsRx.test(n)||VIATOR.notSightsRx.test(n))return null}
+ if(c==="attraction"){if(isFreeLandmark(i))return null;if(isMonument(n,i.tags||{})&&!PAID_LANDMARK_RE.test(n)&&!isTicketedMonument(i))return null;if(VIATOR.galleryRx.test(n))return "museum";if(!VIATOR.sightsRx.test(n)||VIATOR.notSightsRx.test(n))return null}
  if(c==="museum"){const t=i.tags||{};if(/\b(building|apartments?|house)$/i.test(n))return null;
   if(!VIATOR.museumWordRx.test(n)&&!(i.wiki||t.wikidata||t.wikipedia||t.website||t["contact:website"]))return null}
  return VIATOR.places[c]||null}
