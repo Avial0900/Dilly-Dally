@@ -907,10 +907,19 @@ function placeParts(){const parts=(state.loc.name||"").replace(/^📡\s*/,"").sp
 const holCache={},holPend={};
 function getHolidays(cc,yr){const k=cc+yr;if(holCache[k])return Promise.resolve(holCache[k]);if(holPend[k])return holPend[k];
  const p=fetchJ(`https://date.nager.at/api/v3/PublicHolidays/${yr}/${cc}`,{},10000).then(j=>{holCache[k]=j;delete holPend[k];return j},e=>{delete holPend[k];throw e});holPend[k]=p;return p}
+// v1.15.21: the ±3-day nearby-holiday window can cross New Year's (Dec 29–31 and Jan 1–3).
+// On those six days, also load the adjacent year in parallel; all other dates still make a single request.
+async function getNearbyHolidays(cc,d){const yr=d.slice(0,4),a=addDays(d,-3).slice(0,4),b=addDays(d,3).slice(0,4),other=a!==yr?a:b!==yr?b:null;
+ if(!other)return getHolidays(cc,yr);
+ const years=other<yr?[other,yr]:[yr,other];
+ const res=await Promise.allSettled(years.map(async y=>getHolidays(cc,y)));
+ const ok=res.filter(r=>r.status==="fulfilled");
+ if(!ok.length)throw res[years.indexOf(yr)].reason;
+ return ok.flatMap(r=>Array.isArray(r.value)?r.value:[])}
 let evGen=0;state.ev={key:"",hol:[],tm:[],holErr:"",tmErr:"",tmBusy:false,holBusy:false};
 async function loadEvents(){if(!state.loc)return;const pp=placeParts();const key=locKey()+"|"+state.date;if(state.ev.key===key)return;const g=++evGen;
  state.ev={key,hol:[],tm:[],free:[],holErr:"",tmErr:"",holBusy:!!pp.cc,tmBusy:!!tmMode()};state.show.ev=5;render();
- if(pp.cc){getHolidays(pp.cc,state.date.slice(0,4)).then(list=>{if(g!==evGen)return;const d=state.date;
+ if(pp.cc){getNearbyHolidays(pp.cc,state.date).then(list=>{if(g!==evGen)return;const d=state.date;
    state.ev.hol=(list||[]).filter(h=>Math.abs((new Date(h.date+"T12:00")-new Date(d+"T12:00"))/864e5)<=3&&(h.global||!h.counties)).map(h=>({date:h.date,name:h.name,local:h.localName,same:h.date===d}))},
    e=>{if(g===evGen)state.ev.holErr="Holidays (date.nager.at): "+e.message}).then(()=>{if(g!==evGen)return;state.ev.holBusy=false;render()})}
  loadMarkets();loadFree(g);
