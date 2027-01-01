@@ -1341,6 +1341,22 @@ async function ddFind(auto){if(ddFind.busy)return;var S=ddForm(),same=!!state.lo
   ddBusy(false);ddDirty();
   if(!auto){var r=rc.getBoundingClientRect();if(r.top>window.innerHeight*0.6||r.bottom<0){rc.scrollIntoView({behavior:"smooth",block:"start"});try{$("tab-"+curTab).focus({preventScroll:true})}catch(e){}}}
  }catch(e){ddBusy(false);ddMsg('<span class="err">Something went wrong: '+esc(e&&e.message||String(e))+'. Please try again.</span>')}}
+// v1.15.23: phones often keep a page open or resume it after midnight (for example from Dec 31 to Jan 1).
+// Move plans whose date has passed to today and redraw the week; keep any future date the user picked.
+(function(){var knownDay=todayStr();
+ function ddCheckDay(){var now=todayStr();if(now===knownDay||document.hidden||ddFind.busy)return;
+  knownDay=now;var expired=state.date<now;
+  if(PEND.date&&PEND.date<now)PEND.date=null;
+  if(expired){var saved=LS("dd_date");if(saved&&saved<now)save("dd_date",now);$("pickCard").hidden=true;selectDate(now)}
+  if(PEND.date&&state.loc&&PEND.date===state.date)PEND.date=null;
+  drawDays();if(state.loc)render();ddDirty();shareVis();
+  if(state.loc)loadWx()}
+ document.addEventListener("visibilitychange",ddCheckDay);
+ window.addEventListener("pageshow",ddCheckDay);
+ window.addEventListener("focus",ddCheckDay);
+ document.addEventListener("click",function(e){if(e.target&&e.target.closest&&e.target.closest("#go,#surprise"))ddCheckDay()},true);
+ setInterval(ddCheckDay,30000);
+})();
 if(URLP.has&&PEND.loc)ddFind(true);
 // v1.15.0-proto: 🗝️ featured "Scavenger hunt for two" box under the Vibe card. It's a plain link to the separate hunt page (hunt.html);
 // on tap it carries the searched (or last-typed) place, the picked date and mood chips as q/lat/lon/date/mood. No hunt code on this page.

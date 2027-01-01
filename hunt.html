@@ -1574,6 +1574,22 @@ function huntFromHash(){const m=/^#hunt=([A-Za-z0-9_-]{16,8000})$/.exec(location
 $("huntBack").addEventListener("click",function(){const l=state.loc||PEND.loc;if(l&&l.lat!=null){const sp=new URLSearchParams();sp.set("q",(l.name||"").replace(/^📡\s*/,""));sp.set("lat",(+l.lat).toFixed(3));sp.set("lon",(+l.lon).toFixed(3));if(state.date)sp.set("date",state.date);this.href="./?"+sp.toString()}});
 window.addEventListener("hashchange",huntFromHash);
 HUNT_UI.vibe=huntChipVibe();if(!huntFromHash())huntPaint(PEND.loc||state.loc?'<p class="hint">Ready for <b>'+esc(((PEND.loc||state.loc).name||"").replace(/^📡\s*/,""))+'</b>. Pick a vibe and the number of stops, then tap Make a hunt.</p>':huntNoLoc());
+// v1.15.23: phones often keep a page open or resume it after midnight (for example from Dec 31 to Jan 1).
+// Move plans whose date has passed to today and redraw the week; keep any future date the user picked.
+(function(){var knownDay=todayStr();
+ function ddCheckDay(){var now=todayStr();if(now===knownDay||document.hidden||ddFind.busy)return;
+  knownDay=now;var expired=state.date<now;
+  if(PEND.date&&PEND.date<now)PEND.date=null;
+  if(expired){var saved=LS("dd_date");if(saved&&saved<now)save("dd_date",now);$("pickCard").hidden=true;selectDate(now)}
+  if(PEND.date&&state.loc&&PEND.date===state.date)PEND.date=null;
+  drawDays();if(state.loc)render();ddDirty();shareVis();
+  if(state.loc)loadWx()}
+ document.addEventListener("visibilitychange",ddCheckDay);
+ window.addEventListener("pageshow",ddCheckDay);
+ window.addEventListener("focus",ddCheckDay);
+ document.addEventListener("click",function(e){if(e.target&&e.target.closest&&e.target.closest("#go,#surprise"))ddCheckDay()},true);
+ setInterval(ddCheckDay,30000);
+})();
 if(URLP.has&&PEND.loc)ddFind(true);
 
 </script></body></html>
